@@ -785,6 +785,7 @@ struct HWDisplayAttributes : DisplayConfigVariableInfo {
   std::bitset<32> s3d_config {};  //!< Stores the bit mask of S3D modes
   uint32_t clock_khz = 0;      //!< Stores the pixel clock of panel in khz
   HWTopology topology = kUnknown;  //!< Stores the topology information.
+  uint32_t num_blending_stages = 0;
 
   bool operator !=(const HWDisplayAttributes &display_attributes) {
     return ((is_device_split != display_attributes.is_device_split) ||
@@ -801,7 +802,8 @@ struct HWDisplayAttributes : DisplayConfigVariableInfo {
             (is_yuv != display_attributes.is_yuv) ||
             (s3d_config != display_attributes.s3d_config) ||
             (clock_khz != display_attributes.clock_khz) ||
-            (topology != display_attributes.topology));
+            (topology != display_attributes.topology)||
+            (num_blending_stages != display_attributes.num_blending_stages));
   }
 
   bool operator ==(const HWDisplayAttributes &display_attributes) {
