@@ -172,6 +172,7 @@ DisplayError CompManager::RegisterDisplay(int32_t display_id, DisplayType type,
   display_comp_ctx->fb_config = fb_config;
   display_comp_ctx->resource_intf_ = resource_intf;
   display_comp_ctx->dpps_ctrl_intf_ = dpps_ctrl_intf;
+  display_comp_ctx->num_blending_stages = display_attributes.num_blending_stages;
   *display_ctx = display_comp_ctx;
   // New non-primary display device has been added, so move the composition mode to safe mode until
   // resources for the added display is configured properly.
@@ -180,10 +181,10 @@ DisplayError CompManager::RegisterDisplay(int32_t display_id, DisplayType type,
     max_sde_ext_layers_ = UINT32(Debug::GetExtMaxlayers());
   }
 
-  DLOGV_IF(kTagCompManager, "Registered displays [%s], configured displays [%s], display %d-%d",
+  DLOGV_IF(kTagCompManager, "Registered displays [%s], configured displays [%s], display %d-%d, num_blending_stages is %d", 
            StringDisplayList(registered_displays_).c_str(),
            StringDisplayList(configured_displays_).c_str(),
-           display_comp_ctx->display_id, display_comp_ctx->display_type);
+           display_comp_ctx->display_id, display_comp_ctx->display_type, display_comp_ctx->num_blending_stages);
 
   return kErrorNone;
 }
@@ -299,9 +300,10 @@ void CompManager::PrepareStrategyConstraints(Handle comp_handle, HWLayers *hw_la
   DisplayCompositionContext *display_comp_ctx =
                              reinterpret_cast<DisplayCompositionContext *>(comp_handle);
   StrategyConstraints *constraints = &display_comp_ctx->constraints;
-
+  uint32_t num_blending_stages = UINT_MAX;
+  num_blending_stages = std::min(num_blending_stages, display_comp_ctx->num_blending_stages);
   constraints->safe_mode = safe_mode_;
-  constraints->max_layers = max_layers_;
+  constraints->max_layers = num_blending_stages;
 
   // Limit 2 layer SDE Comp if its not a Primary Display.
   // Safe mode is the policy for External display on a low end device.
