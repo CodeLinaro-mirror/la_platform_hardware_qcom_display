@@ -42,7 +42,7 @@
 
 #include <vector>
 
-static bool enable_logs = true;
+static bool enable_logs = false;
 
 namespace stablec {
 namespace vendor {
