@@ -20,12 +20,9 @@
 * OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
 * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*/
-
-/*
-* Changes from Qualcomm Innovation Center are provided under the following license:
 *
-* Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -504,7 +501,15 @@ void CompManager::Purge(Handle display_ctx) {
   DisplayCompositionContext *display_comp_ctx =
                              reinterpret_cast<DisplayCompositionContext *>(display_ctx);
 
-  resource_intf_->Purge(display_comp_ctx->display_resource_ctx);
+  // Automotive persistent-dedicate: builtin and pluggable displays keep their dedicated
+  // SSPP pipes across kStateOff and UnregisterDisplay. The pipes are only released when
+  // the SDM process exits. Virtual displays (WFD/screen-record) continue to release on
+  // Purge as before.
+  bool keep_dedicate =
+      (display_comp_ctx->display_type == kBuiltIn ||
+       display_comp_ctx->display_type == kPluggable);
+
+  resource_intf_->Purge(display_comp_ctx->display_resource_ctx, keep_dedicate);
 
   display_comp_ctx->strategy->Purge();
 }

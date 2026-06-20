@@ -23,9 +23,9 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
 *
 * Redistribution and use in source and binary forms, with or without
 * modification, are permitted (subject to the limitations in the
@@ -423,7 +423,10 @@ DisplayError ResourceDefault::PostCommit(Handle display_ctx, DispLayerStack *dis
   return kErrorNone;
 }
 
-void ResourceDefault::Purge(Handle display_ctx) {
+void ResourceDefault::Purge(Handle display_ctx, bool /*keep_dedicated*/) {
+  // ResourceDefault does not implement the dedicated-pipe pool used by SDM-noship, so
+  // keep_dedicated is ignored here. Automotive persistent-dedicate only takes effect when
+  // the noship resource_impl is in use.
   DisplayResourceContext *display_resource_ctx =
                           reinterpret_cast<DisplayResourceContext *>(display_ctx);
   HWBlockType hw_block_type = display_resource_ctx->hw_block_type;
