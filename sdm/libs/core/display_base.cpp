@@ -130,6 +130,11 @@ DisplayError DisplayBase::Init() {
     hw_info_intf_->GetHWResourceInfo(&hw_resource_info_);
   }
   auto max_mixer_stages = hw_resource_info_.num_blending_stages;
+  uint32_t display_max_mixer_stages = 0;
+  if (hw_intf_->GetMaxBlendStages(&display_max_mixer_stages) == kErrorNone) {
+    max_mixer_stages = std::min(max_mixer_stages, display_max_mixer_stages);
+  }
+  DLOGI("Display %d-%d max mixer stages = %u", display_id_, display_type_, max_mixer_stages);
   int property_value = Debug::GetMaxPipesPerMixer(display_type_);
 
   uint32_t active_index = 0;
@@ -198,7 +203,7 @@ DisplayError DisplayBase::Init() {
   }
 
   if (property_value > 0) {
-    max_mixer_stages = std::min(UINT32(property_value), hw_resource_info_.num_blending_stages);
+    max_mixer_stages = std::min(UINT32(property_value), max_mixer_stages);
   }
   DisplayBase::SetMaxMixerStages(max_mixer_stages);
 
@@ -1997,6 +2002,7 @@ DisplayError DisplayBase::SetMaxMixerStages(uint32_t max_mixer_stages) {
 
   if (error == kErrorNone) {
     max_mixer_stages_ = max_mixer_stages;
+    DLOGI("Display %d-%d SetMaxMixerStages = %u", display_id_, display_type_, max_mixer_stages);
   }
 
   return error;

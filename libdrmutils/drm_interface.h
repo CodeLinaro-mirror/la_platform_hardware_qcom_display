@@ -845,6 +845,7 @@ struct DRMConnectorInfo {
   std::vector<std::pair<uint32_t, uint64_t>> formats_supported;
   // Valid only if type is DRM_MODE_CONNECTOR_VIRTUAL
   uint32_t max_linewidth;
+  uint32_t max_blend_stages = 0;
   DRMRotation panel_orientation;
   drm_panel_hdr_properties panel_hdr_prop;
   drm_msm_ext_hdr_properties ext_hdr_prop;
