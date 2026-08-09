@@ -27,6 +27,12 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #include <drm_logger.h>
 
 #include <string.h>
@@ -54,8 +60,8 @@ int GetDRMManager(int fd, sde_drm::DRMManagerInterface **intf) {
   return 0;
 }
 
-int DestroyDRMManager() {
-  sde_drm::DRMManager::Destroy();
+int DestroyDRMManager(int fd) {
+  sde_drm::DRMManager::Destroy(fd);
   return 0;
 }
 
@@ -65,29 +71,33 @@ namespace sde_drm {
 
 #define __CLASS__ "DRMManager"
 
-DRMManager *DRMManager::s_drm_instance = NULL;
+std::map<int, DRMManager*> DRMManager::s_drm_instances;
 mutex DRMManager::s_lock;
 
 DRMManager *DRMManager::GetInstance(int fd) {
   lock_guard<mutex> lock(s_lock);
-  if (!s_drm_instance) {
-    s_drm_instance = new DRMManager();
-
-    int ret = s_drm_instance ? s_drm_instance->Init(fd) : DRM_ERR_INVALID;
-    if (ret) {
-      delete s_drm_instance;
-      s_drm_instance = nullptr;
-    }
+  auto iter = s_drm_instances.find(fd);
+  if (iter != s_drm_instances.end()) {
+    return iter->second;
   }
 
-  return s_drm_instance;
+  DRMManager *drm_mgr = new DRMManager();
+  int ret = drm_mgr ? drm_mgr->Init(fd) : DRM_ERR_INVALID;
+  if (ret) {
+    delete drm_mgr;
+    return nullptr;
+  }
+
+  s_drm_instances[fd] = drm_mgr;
+  return drm_mgr;
 }
 
-void DRMManager::Destroy() {
+void DRMManager::Destroy(int fd) {
   lock_guard<mutex> lock(s_lock);
-  if (s_drm_instance) {
-    delete s_drm_instance;
-    s_drm_instance = nullptr;
+  auto iter = s_drm_instances.find(fd);
+  if (iter != s_drm_instances.end()) {
+    delete iter->second;
+    s_drm_instances.erase(iter);
   }
 }
 

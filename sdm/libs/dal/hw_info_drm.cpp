@@ -1,8 +1,6 @@
 /*
 * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
 *
-* Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
-*
 * Redistribution and use in source and binary forms, with or without
 * modification, are permitted provided that the following conditions are
 * met:
@@ -138,30 +136,30 @@ static InlineRotationVersion GetInRotVersion(sde_drm::InlineRotationVersion drm_
   }
 }
 
-HWResourceInfo *HWInfoDRM::hw_resource_ = nullptr;
-
 DisplayError HWInfoDRM::Init() {
-  default_mode_ = (DRMLibLoader::GetInstance()->IsLoaded() == false);
+  default_mode_ = (DRMLibLoader::GetInstance(core_id_)->IsLoaded() == false);
   if (!default_mode_) {
     DRMMaster *drm_master = {};
-    int dev_fd = -1;
-    DRMMaster::GetInstance(&drm_master);
-    if (!drm_master) {
-      DLOGE("Failed to acquire DRMMaster instance");
+    DRMMaster::GetInstance(&drm_master, core_id_);
+    if (!drm_master && core_id_ == 0) {
+      DLOGE("Failed to acquire DRMMaster instance %d", core_id_);
+      return kErrorCriticalResource;
+    } else if (!drm_master) {
+      DLOGI("Failed to acquire DRMMaster instance %d", core_id_);
       return kErrorCriticalResource;
     }
-    drm_master->GetHandle(&dev_fd);
+    drm_master->GetHandle(&dev_fd_);
 
-    DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance();
+    DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance(core_id_);
     if (!drm_lib_loader) {
       DLOGE("Failed to acquire DRMLibLoader instance");
       return kErrorCriticalResource;
     }
-    drm_lib_loader->FuncGetDRMManager()(dev_fd, &drm_mgr_intf_);
+    drm_lib_loader->FuncGetDRMManager()(dev_fd_, &drm_mgr_intf_);
 
     if (!drm_mgr_intf_) {
-      DRMLibLoader::Destroy();
-      DRMMaster::DestroyInstance();
+      DRMLibLoader::Destroy(core_id_);
+      DRMMaster::DestroyInstance(core_id_);
       DLOGE("Failed to get DRMManagerInterface");
       return kErrorCriticalResource;
     }
@@ -175,15 +173,14 @@ void HWInfoDRM::Deinit() {
   hw_resource_ = nullptr;
 
   if (drm_mgr_intf_) {
-    DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance();
+    DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance(core_id_);
     if (drm_lib_loader) {
-      drm_lib_loader->FuncDestroyDRMManager()();
+      drm_lib_loader->FuncDestroyDRMManager()(dev_fd_);
     }
     drm_mgr_intf_ = nullptr;
   }
-
-  DRMLibLoader::Destroy();
-  DRMMaster::DestroyInstance();
+  DRMLibLoader::Destroy(core_id_);
+  DRMMaster::DestroyInstance(core_id_);
 }
 
 HWInfoDRM::~HWInfoDRM() {

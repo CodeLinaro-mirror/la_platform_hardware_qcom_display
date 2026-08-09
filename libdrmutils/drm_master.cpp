@@ -27,6 +27,12 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -56,43 +62,61 @@ using std::fill;
 
 namespace drm_utils {
 
-DRMMaster *DRMMaster::s_instance = nullptr;
+std::map<uint32_t, DRMMaster*> DRMMaster::s_instances;
 mutex DRMMaster::s_lock;
 
-int DRMMaster::GetInstance(DRMMaster **master) {
+int DRMMaster::GetInstance(DRMMaster **master, uint32_t core_id) {
   lock_guard<mutex> obj(s_lock);
 
-  if (!s_instance) {
-    s_instance = new DRMMaster();
-    if (s_instance->Init() < 0) {
-      delete s_instance;
-      s_instance = nullptr;
+  auto iter = s_instances.find(core_id);
+  if (iter == s_instances.end()) {
+    DRMMaster *instance = new DRMMaster();
+    if (instance->Init(core_id) < 0) {
+      delete instance;
       return -ENODEV;
     }
+    s_instances[core_id] = instance;
+    *master = instance;
+  } else {
+    *master = iter->second;
   }
 
-  *master = s_instance;
   return 0;
 }
 
-void DRMMaster::DestroyInstance() {
+void DRMMaster::DestroyInstance(uint32_t core_id) {
   lock_guard<mutex> obj(s_lock);
-  delete s_instance;
-  s_instance = nullptr;
+  auto iter = s_instances.find(core_id);
+  if (iter != s_instances.end()) {
+    delete iter->second;
+    s_instances.erase(iter);
+  }
 }
 
-int DRMMaster::Init() {
-  uint8_t retry = 0;
-  do {
-    dev_fd_ = drmOpen("msm_drm", nullptr);
-    if(dev_fd_ < 0) {
-      DRM_LOGW("drmOpen failed with error %d, retry %d", dev_fd_, retry);
-      if (retry >= MAX_RETRY) {
-        return -ENODEV;
+int DRMMaster::Init(uint32_t core_id) {
+  if (core_id == 0) {
+    uint8_t retry = 0;
+    do {
+      dev_fd_ = drmOpen("msm_drm", nullptr);
+      if(dev_fd_ < 0) {
+        DRM_LOGW("drmOpen failed with error %d, retry %d", dev_fd_, retry);
+        if (retry >= MAX_RETRY) {
+          return -ENODEV;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-  } while(dev_fd_ < 0 && retry++ < MAX_RETRY);
+    } while(dev_fd_ < 0 && retry++ < MAX_RETRY);
+
+    return 0;
+  }
+
+  char path[64] = {};
+  snprintf(path, sizeof(path), "/dev/dri/card%d", core_id);
+  dev_fd_ = open(path, O_RDWR | O_CLOEXEC);
+  if (dev_fd_ < 0) {
+    DRM_LOGW("open failed for %s with error %d", path, dev_fd_);
+    return -ENODEV;
+  }
 
   return 0;
 }

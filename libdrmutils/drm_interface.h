@@ -28,8 +28,7 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
 * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
@@ -1297,7 +1296,7 @@ class DRMManagerInterface;
 typedef int (*GetDRMManager)(int fd, DRMManagerInterface **intf);
 
 /* Destroy DRMManager instance */
-typedef int (*DestroyDRMManager)();
+typedef int (*DestroyDRMManager)(int fd);
 
 
 /*
