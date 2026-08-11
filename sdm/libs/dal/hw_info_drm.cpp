@@ -961,6 +961,7 @@ DisplayError HWInfoDRM::GetDisplaysStatus(HWDisplaysInfo *hw_displays_info) {
         ((0 == iter.first) || (iter.first > INT32_MAX)) ? -1 : (int32_t)(iter.first);
     switch (iter.second.type) {
       case DRM_MODE_CONNECTOR_DSI:
+      case DRM_MODE_CONNECTOR_SPI:
         hw_info.display_type = kBuiltIn;
         break;
       case DRM_MODE_CONNECTOR_TV:
