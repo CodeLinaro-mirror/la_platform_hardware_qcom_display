@@ -91,6 +91,7 @@ class HWInfoDRM : public HWInfoInterface {
   uint32_t max_cwb_ = 0;
   uint32_t core_id_ = 0;
   int dev_fd_ = -1;
+  bool is_spi_display_ = false;
 
   static const int kMaxStringLength = 1024;
   static const int kKiloUnit = 1000;

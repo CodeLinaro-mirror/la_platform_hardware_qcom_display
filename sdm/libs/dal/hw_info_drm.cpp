@@ -28,11 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Technologies, Inc. are provided under the following license:
- *
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #include <dlfcn.h>
 #include <drm/drm_fourcc.h>
@@ -957,8 +956,9 @@ DisplayError HWInfoDRM::GetDisplaysStatus(HWDisplaysInfo *hw_displays_info) {
     hw_info.display_id =
         ((0 == iter.first) || (iter.first > INT32_MAX)) ? -1 : (int32_t)(iter.first);
     switch (iter.second.type) {
-      case DRM_MODE_CONNECTOR_DSI:
       case DRM_MODE_CONNECTOR_SPI:
+        is_spi_display_ = true;
+      case DRM_MODE_CONNECTOR_DSI:
         hw_info.display_type = kBuiltIn;
         break;
       case DRM_MODE_CONNECTOR_TV:
@@ -1066,6 +1066,7 @@ DisplayError HWInfoDRM::GetMaxDisplaysSupported(const DisplayType type, int32_t 
 
   switch (type) {
     case kBuiltIn:
+      max_displays_builtin += (is_spi_display_ ? 1 : 0);  //SPI display encoder type none
       *max_displays = max_displays_builtin;
       break;
     case kPluggable:
