@@ -663,6 +663,7 @@ void DRMConnector::ParseCapabilities(uint64_t blob_id, DRMConnectorInfo *info) {
   const string dfps_support = "dfps support=";
   const string pixel_formats = "pixel_formats=";
   const string max_linewidth = "maxlinewidth=";
+  const string max_blendstages = "max_blendstages=";
   const string panel_orientation = "panel orientation=";
   const string qsync_support = "qsync support=";
   const string wb_ubwc = "wb_ubwc";
@@ -680,6 +681,9 @@ void DRMConnector::ParseCapabilities(uint64_t blob_id, DRMConnectorInfo *info) {
       info->formats_supported = move(formats_supported);
     } else if (line.find(max_linewidth) != string::npos) {
       info->max_linewidth = std::stoi(string(line, max_linewidth.length()));
+    } else if (line.find(max_blendstages) != string::npos) {
+      info->max_blend_stages = std::stoi(string(line, max_blendstages.length()));
+      DRM_LOGI("max_blend_stages = %u", info->max_blend_stages);
     } else if (line.find(display_type) != string::npos) {
       info->is_primary = (string(line, display_type.length()) == "primary");
     } else if (line.find(panel_name) != string::npos) {

@@ -1067,6 +1067,21 @@ DisplayError HWDeviceDRM::GetDisplayAttributes(uint32_t index,
   return kErrorNone;
 }
 
+DisplayError HWDeviceDRM::GetMaxBlendStages(uint32_t *max_blend_stages) {
+  if (!max_blend_stages) {
+    return kErrorParameters;
+  }
+
+  if (!connector_info_.max_blend_stages) {
+    DLOGW("Connector %u reports zero blend stages", token_.conn_id);
+    return kErrorNotSupported;
+  }
+
+  *max_blend_stages = connector_info_.max_blend_stages;
+  DLOGI("Connector %u max_blend_stages = %u", token_.conn_id, *max_blend_stages);
+  return kErrorNone;
+}
+
 DisplayError HWDeviceDRM::GetHWPanelInfo(HWPanelInfo *panel_info) {
   *panel_info = hw_panel_info_;
   return kErrorNone;
