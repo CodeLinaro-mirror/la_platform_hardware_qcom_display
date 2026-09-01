@@ -462,6 +462,24 @@ Return<void> QtiMapper::isSupported(const BufferDescriptorInfo_4_0 &descriptor_i
     return Void();
   }
 
+  struct UnsupportedFormatUsage {
+    uint32_t format;
+    uint64_t usage_mask;
+  };
+
+  constexpr uint64_t kGpuDisplayUsage = (1ULL << 8) | (1ULL << 11);
+  static const UnsupportedFormatUsage kUnsupportedList[] = {
+      {0x3c /* YCbCr_P210 */, kGpuDisplayUsage},
+  };
+
+  const uint32_t format = static_cast<uint32_t>(descriptor_info.format);
+  for (const auto &entry : kUnsupportedList) {
+    if (format == entry.format && (descriptor_info.usage & entry.usage_mask)) {
+      hidl_cb(Error::NONE, false);
+      return Void();
+    }
+  }
+
   gralloc::BufferDescriptor desc;
   err = static_cast<Error>(Decode(descriptor, &desc));
   if (err != Error::NONE) {
