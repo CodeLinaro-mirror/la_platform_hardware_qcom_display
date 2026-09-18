@@ -662,6 +662,7 @@ HWC3::Error HWCDisplay::DestroyLayer(LayerId layer_id) {
 
   geometry_changes_ |= GeometryChanges::kRemoved;
   layer_stack_invalid_ = true;
+  validate_done_ = false;
 
   return HWC3::Error::None;
 }
