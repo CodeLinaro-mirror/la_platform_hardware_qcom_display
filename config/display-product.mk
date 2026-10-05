@@ -211,7 +211,9 @@ ifeq ($(TARGET_HAS_QTI_OPTIMIZATIONS), true)
 PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.disable_cache_manager=1 \
     vendor.display.disable_layer_stitch=1 \
-    ro.surface_flinger.max_frame_buffer_acquired_buffers=2
+    ro.surface_flinger.max_frame_buffer_acquired_buffers=2 \
+    debug.disable_screen_decorations=1 \
+    vendor.display.disable_rounded_corner=1
 endif
 
 TARGET_IS_HEADLESS := false
