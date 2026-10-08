@@ -89,7 +89,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.enable_optimize_refresh=0 \
     vendor.display.use_smooth_motion=1 \
     vendor.display.disable_stc_dimming=1 \
-    vendor.display.enable_dpps_dynamic_fps=1 \
     debug.sf.disable_client_composition_cache=1 \
     debug.sf.enable_gl_backpressure=1 \
     vendor.display.vds_allow_hwc=1 \
@@ -107,6 +106,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     vendor.gralloc.enable_snapalloc=1 \
     vendor.display.disable_fp16_support=1 \
     vendor.display.disable_luts_overlay_support=1
+
 ifneq ($(TARGET_DEFINES_AXR_CONFIGURATION), true)
 PRODUCT_PROPERTY_OVERRIDES += \
     debug.sf.enable_advanced_sf_phase_offset=1 \
@@ -214,9 +214,15 @@ ifeq ($(TARGET_QCOM_IOT_LOW_RAM), true)
 PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.disable_cache_manager=1 \
     vendor.display.disable_layer_stitch=1 \
-    ro.surface_flinger.max_frame_buffer_acquired_buffers=2
+    ro.surface_flinger.max_frame_buffer_acquired_buffers=2 \
+    vendor.display.disable_dynamic_fps=1 \
+    vendor.display.disable_metadata_dynamic_fps=1 \
+    vendor.display.enable_dpps_dynamic_fps=0 \
+    vendor.display.disable_dpps_features=1
 else
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += ro.surface_flinger.max_frame_buffer_acquired_buffers=3
+PRODUCT_PROPERTY_OVERRIDES += \
+    vendor.display.enable_dpps_dynamic_fps=1
 endif
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += ro.surface_flinger.max_virtual_display_dimension=4096
 ifeq ($(TARGET_BOARD_PLATFORM),canoe)
