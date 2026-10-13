@@ -119,7 +119,8 @@ PRODUCT_PROPERTY_OVERRIDES += \
 else
 PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.disable_rotator_ubwc=1 \
-    debug.sf.enable_hwc_vds=0
+    debug.sf.enable_hwc_vds=0 \
+    debug.sf.vrr_enabled=false
 endif
 
 ifeq ($(TARGET_BOARD_PLATFORM),holi)
