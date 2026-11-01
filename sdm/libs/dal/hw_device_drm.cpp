@@ -292,13 +292,14 @@ static void GetDRMFormat(LayerBufferFormat format, uint32_t *drm_format,
 }
 
 FrameBufferObject::FrameBufferObject(uint32_t fb_id, LayerBufferFormat format, uint32_t width,
-                                     uint32_t height, bool shallow, bool secure)
+                                     uint32_t height, bool shallow, bool secure, uint32_t core_id)
     : fb_id_(fb_id),
       format_(format),
       width_(width),
       height_(height),
       shallow_(shallow),
-      secure_(secure) {}
+      secure_(secure),
+      core_id_(core_id) {}
 
 FrameBufferObject::~FrameBufferObject() {
   // Don't call RemoveFbId in case its a shallow copy from other display
@@ -308,7 +309,7 @@ FrameBufferObject::~FrameBufferObject() {
   }
 
   DRMMaster *master;
-  DRMMaster::GetInstance(&master);
+  DRMMaster::GetInstance(&master, core_id_);
   int ret = master->RemoveFbId(fb_id_);
   if (ret < 0) {
     DLOGE("Removing fb_id %d failed with error %d", fb_id_, errno);
@@ -325,8 +326,8 @@ bool FrameBufferObject::IsEqual(LayerBufferFormat format, uint32_t width, uint32
   return (format == format_ && width == width_ && height == height_ && secure == secure_);
 }
 
-HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator) :
-  buffer_allocator_(buffer_allocator) {
+HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator, uint32_t core_id) :
+  buffer_allocator_(buffer_allocator), core_id_(core_id) {
   int value = 0;
   if (Debug::GetProperty(DISABLE_FBID_CACHE, &value) == kErrorNone) {
     disable_fbid_cache_ = (value == 1);
@@ -363,7 +364,7 @@ int HWDeviceDRM::Registry::Register(HWLayersInfo *hw_layers_info) {
 
 int HWDeviceDRM::Registry::CreateFbId(const LayerBuffer &buffer, uint32_t *fb_id) {
   DRMMaster *master = nullptr;
-  DRMMaster::GetInstance(&master);
+  DRMMaster::GetInstance(&master, core_id_);
   int ret = -1;
 
   if (!master) {
@@ -451,7 +452,8 @@ int HWDeviceDRM::Registry::MapBufferToFbId(Layer *layer, const LayerBuffer &buff
   }
   // Create and cache the fb_id in map
   layer->buffer_map->buffer_map[handle_id] = std::make_shared<FrameBufferObject>(
-      fb_id, buffer.format, buffer.width, buffer.height, false /* shallow */, secure_present);
+      fb_id, buffer.format, buffer.width, buffer.height, false /* shallow */, secure_present,
+      core_id_);
   *fb_modified = true;
 
   return 0;
@@ -492,7 +494,7 @@ void HWDeviceDRM::Registry::MapOutputBufferToFbId(std::shared_ptr<LayerBuffer> o
   if (CreateFbId(*output_buffer, &fb_id) >= 0) {
     output_buffer_map_[handle_id] = std::make_shared<FrameBufferObject>(
         fb_id, output_buffer->format, output_buffer->width, output_buffer->height,
-        false /* shallow */, secure_present);
+        false /* shallow */, secure_present, core_id_);
     *fb_modified = true;
   }
 }
@@ -522,16 +524,18 @@ uint32_t HWDeviceDRM::Registry::GetOutputFbId(uint64_t handle_id) {
 }
 
 HWDeviceDRM::HWDeviceDRM(BufferAllocator *buffer_allocator, HWInfoInterface *hw_info_intf)
-    : hw_info_intf_(hw_info_intf), registry_(buffer_allocator) {
+    : hw_info_intf_(hw_info_intf),
+      core_id_(hw_info_intf ? hw_info_intf->GetCoreId() : 0),
+      registry_(buffer_allocator, core_id_) {
   hw_info_intf_ = hw_info_intf;
 }
 
 DisplayError HWDeviceDRM::Init() {
   int ret = 0;
   DRMMaster *drm_master = {};
-  DRMMaster::GetInstance(&drm_master);
+  DRMMaster::GetInstance(&drm_master, core_id_);
   drm_master->GetHandle(&dev_fd_);
-  DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance();
+  DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance(core_id_);
 
   if (!drm_lib_loader) {
     DLOGW("Failed to retrieve DRMLibLoader instance");
@@ -2006,7 +2010,7 @@ DisplayError HWDeviceDRM::DefaultCommit(HWLayersInfo *hw_layers_info) {
   }
 
   DRMMaster *master = nullptr;
-  int ret = DRMMaster::GetInstance(&master);
+  int ret = DRMMaster::GetInstance(&master, core_id_);
   if (ret < 0) {
     DLOGE("Failed to acquire DRMMaster instance");
     return kErrorResources;

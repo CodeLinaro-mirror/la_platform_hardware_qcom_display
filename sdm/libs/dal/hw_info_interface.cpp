@@ -27,6 +27,12 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #include <utils/utils.h>
 #include <private/hw_info_interface.h>
 
@@ -38,18 +44,18 @@
 
 namespace sdm {
 
-int32_t HWInfoInterface::ref_count_ = 0;
-HWInfoInterface* HWInfoInterface::intf_ = nullptr;
+std::map<uint32_t, std::pair<int32_t, HWInfoInterface*>> HWInfoInterface::instances_;
 
-DisplayError HWInfoInterface::Create(HWInfoInterface **intf) {
+DisplayError HWInfoInterface::Create(HWInfoInterface **intf, uint32_t core_id) {
 #ifndef TARGET_HEADLESS
-  if (ref_count_ > 0 && intf_) {
-    ref_count_++;
-    *intf = intf_;
+  auto iter = instances_.find(core_id);
+  if (iter != instances_.end() && iter->second.first > 0 && iter->second.second) {
+    iter->second.first++;
+    *intf = iter->second.second;
     return kErrorNone;
   }
 
-  *intf = new HWInfoDRM();
+  *intf = new HWInfoDRM(core_id);
 #else
   *intf = nullptr;
 #endif
@@ -66,22 +72,25 @@ DisplayError HWInfoInterface::Create(HWInfoInterface **intf) {
   }
 
   if (*intf) {
-    intf_ = *intf;
-    ref_count_++;
+    instances_[core_id] = std::make_pair(1, *intf);
   }
 
   return error;
 }
 
-DisplayError HWInfoInterface::Destroy(HWInfoInterface *intf) {
-  ref_count_ = ref_count_ - 1 >= 0 ? --ref_count_ : 0;
-  DLOGV("refcount: %d", ref_count_);
+DisplayError HWInfoInterface::Destroy(HWInfoInterface *intf, uint32_t core_id) {
+  auto iter = instances_.find(core_id);
+  int32_t ref_count = 0;
+  if (iter != instances_.end()) {
+    ref_count = iter->second.first - 1 >= 0 ? --(iter->second.first) : 0;
+  }
+  DLOGV("core %u refcount: %d", core_id, ref_count);
 
-  if (!ref_count_ && intf) {
+  if (!ref_count && intf) {
     delete intf;
+    instances_.erase(core_id);
   }
 
-  intf_ = nullptr;
   return kErrorNone;
 }
 

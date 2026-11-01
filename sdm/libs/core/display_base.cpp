@@ -23,9 +23,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -195,8 +194,8 @@ DisplayError DisplayBase::Init() {
     }
   }
 
-  // ColorManager supported for built-in display.
-  if (kBuiltIn == display_type_) {
+  // ColorManager supported for built-in display on core 0 only.
+  if (kBuiltIn == display_type_ && hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
     DppsControlInterface *dpps_intf = comp_manager_->GetDppsControlIntf();
     color_mgr_ = ColorManagerProxy::CreateColorManagerProxy(
         display_type_, hw_intf_, display_attributes_, hw_panel_info_, dpps_intf, this);
