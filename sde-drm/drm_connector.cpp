@@ -28,11 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Technologies, Inc. are provided under the following license:
- *
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -998,6 +997,9 @@ int DRMConnector::GetInfo(DRMConnectorInfo *info) {
       return 0;
     }
     modes_item.mode = drm_connector_->modes[i];
+    if (drm_connector_->connector_type == DRM_MODE_CONNECTOR_SPI && modes_item.mode.vrefresh == 0) {
+      modes_item.mode.vrefresh = 24;
+    }
     info->modes.push_back(modes_item);
   }
   info->mmWidth = drm_connector_->mmWidth;

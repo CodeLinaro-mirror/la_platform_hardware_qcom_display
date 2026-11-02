@@ -28,10 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Technologies, Inc. are provided under the following license:
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #define __STDC_FORMAT_MACROS
 
@@ -705,6 +705,11 @@ void HWDeviceDRM::InitializeConfigs() {
   // Set mode with preferred panel mode if supported, otherwise set based on capability
   for (uint32_t mode_index = 0; mode_index < modes_count; mode_index++) {
     uint32_t sub_mode_index = connector_info_.modes[mode_index].curr_submode_index;
+    if (connector_info_.modes[mode_index].sub_modes.empty()) {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, skipping sub_mode configuration",
+            display_id_, disp_type_, mode_index);
+      continue;
+    }
     connector_info_.modes[mode_index].curr_compression_mode =
               connector_info_.modes[mode_index].sub_modes[sub_mode_index].panel_compression_mode;
     connector_info_.modes[mode_index].curr_bpp_mode =
@@ -777,10 +782,15 @@ DisplayError HWDeviceDRM::PopulateDisplayAttributes(uint32_t index) {
     mode = conn_mode.mode;
     mm_width = connector_info_.mmWidth;
     mm_height = connector_info_.mmHeight;
-    topology = connector_info_.modes[index].sub_modes[submode_idx].topology;
-    if (connector_info_.modes[index].sub_modes[submode_idx].panel_mode_caps &
-        DRM_MODE_FLAG_CMD_MODE_PANEL) {
-      display_attributes_[index].smart_panel = true;
+    if (!connector_info_.modes[index].sub_modes.empty()) {
+      topology = connector_info_.modes[index].sub_modes[submode_idx].topology;
+      if (connector_info_.modes[index].sub_modes[submode_idx].panel_mode_caps &
+          DRM_MODE_FLAG_CMD_MODE_PANEL) {
+        display_attributes_[index].smart_panel = true;
+      }
+    } else {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, using default topology", display_id_,
+            disp_type_, index);
     }
   }
 
@@ -877,8 +887,13 @@ void HWDeviceDRM::PopulateHWPanelInfo() {
                                             : 1;
   hw_panel_info_.transfer_time_us_max = connector_info_.modes[index].transfer_time_us_max;
   hw_panel_info_.allowed_mode_switch = connector_info_.modes[index].allowed_mode_switch;
-  hw_panel_info_.panel_mode_caps =
-                 connector_info_.modes[index].sub_modes[sub_mode_index].panel_mode_caps;
+  if (!connector_info_.modes[index].sub_modes.empty()) {
+    hw_panel_info_.panel_mode_caps =
+        connector_info_.modes[index].sub_modes[sub_mode_index].panel_mode_caps;
+  } else {
+    DLOGW("Display %d-%d mode %d has empty sub_modes, panel_mode_caps not populated", display_id_,
+          disp_type_, index);
+  }
   hw_panel_info_.dynamic_fps = connector_info_.dynamic_fps;
   hw_panel_info_.qsync_support = connector_info_.qsync_support;
   hw_panel_info_.has_cwb_crop = has_cwb_crop_;
@@ -1045,6 +1060,7 @@ void HWDeviceDRM::GetHWDisplayPortAndMode() {
       break;
     case DRM_MODE_CONNECTOR_SPI:
       hw_panel_info_.port = kPortSPI;
+      hw_panel_info_.is_spi_display = true;
       interface_str_ = "SPI";
       break;
   }
@@ -3303,6 +3319,11 @@ void HWDeviceDRM::SetTopologySplit(HWTopology hw_topology, uint32_t *split_numbe
 uint64_t HWDeviceDRM::GetSupportedBitClkRate(uint32_t new_mode_index,
                                 uint64_t bit_clk_rate_request) {
   if (current_mode_index_ == new_mode_index) {
+    if (connector_info_.modes[current_mode_index_].sub_modes.empty()) {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, returning current bit clk rate",
+            display_id_, disp_type_, current_mode_index_);
+      return connector_info_.modes[current_mode_index_].curr_bit_clk_rate;
+    }
     uint32_t submode_idx = connector_info_.modes[current_mode_index_].curr_submode_index;
     sde_drm::DRMSubModeInfo curr_sub_mode =
                          connector_info_.modes[current_mode_index_].sub_modes[submode_idx];
@@ -3315,6 +3336,11 @@ uint64_t HWDeviceDRM::GetSupportedBitClkRate(uint32_t new_mode_index,
     }
   }
 
+  if (connector_info_.modes[new_mode_index].sub_modes.empty()) {
+    DLOGW("Display %d-%d mode %d has empty sub_modes, returning default bit clk rate", display_id_,
+          disp_type_, new_mode_index);
+    return connector_info_.modes[new_mode_index].default_bit_clk_rate;
+  }
   uint32_t submode_idx = connector_info_.modes[new_mode_index].curr_submode_index;
   sde_drm::DRMSubModeInfo curr_sub_mode =
                        connector_info_.modes[new_mode_index].sub_modes[submode_idx];
