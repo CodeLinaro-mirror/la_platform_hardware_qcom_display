@@ -648,9 +648,12 @@ void HWDeviceDRM::GetCWBCapabilities() {
   }
   for (auto &iter : conns_info) {
     if (iter.second.type == DRM_MODE_CONNECTOR_VIRTUAL) {
-      has_cwb_crop_ = static_cast<bool>(iter.second.modes[current_mode_index_].has_cwb_crop);
-      has_dedicated_cwb_ =
-          static_cast<bool>(iter.second.modes[current_mode_index_].has_dedicated_cwb);
+      // A virtual connector can have no modes yet (nothing attached to it).
+      if (current_mode_index_ < iter.second.modes.size()) {
+        has_cwb_crop_ = static_cast<bool>(iter.second.modes[current_mode_index_].has_cwb_crop);
+        has_dedicated_cwb_ =
+            static_cast<bool>(iter.second.modes[current_mode_index_].has_dedicated_cwb);
+      }
       has_cwb_dither_ = static_cast<bool>(iter.second.has_cwb_dither);
       break;
     }
