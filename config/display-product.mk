@@ -150,12 +150,8 @@ PRODUCT_PROPERTY_OVERRIDES += \
 else
 PRODUCT_PROPERTY_OVERRIDES += \
     persist.sys.sf.color_mode=9
-    ifeq ($(shell [ $(PLATFORM_VERSION) -gt 12 ] && echo true),true)
-        PRODUCT_PROPERTY_OVERRIDES += \
-        debug.sf.enable_hwc_vds=0 \
-        vendor.display.vds_allow_hwc=1
-    else
-        PRODUCT_PROPERTY_OVERRIDES += \
+    ifneq ($(TARGET_BOARD_PLATFORM),neo)
+    PRODUCT_PROPERTY_OVERRIDES += \
         debug.sf.enable_hwc_vds=1 \
         vendor.display.vds_allow_hwc=0
     endif
