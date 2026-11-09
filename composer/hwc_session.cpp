@@ -3857,6 +3857,16 @@ HWC3::Error HWCSession::GetDisplayConnectionType(Display display, HwcDisplayConn
     *type = HwcDisplayConnectionType::INTERNAL;
   }
 
+  HWDisplaysInfo hw_displays_info = {};
+  if (core_intf_->GetDisplaysStatus(&hw_displays_info) == 0) {
+    auto iter = hw_displays_info.begin();
+    std::advance(iter, (size_t)display);
+    auto& info = iter->second;
+    if (info.is_primary) {
+      *type = HwcDisplayConnectionType::INTERNAL;
+    }
+  }
+
   return HWC3::Error::None;
 }
 
