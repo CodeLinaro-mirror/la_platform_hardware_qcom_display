@@ -35,12 +35,16 @@ target=`getprop ro.board.platform`
 platform_subtype_id=0
 if [ -f /sys/devices/soc1/soc_id ]; then
     soc_hwid=`cat /sys/devices/soc1/soc_id`
+    revision=`cat /sys/devices/soc1/revision`
 elif [ -f /sys/devices/system/soc/soc1/id ]; then
     soc_hwid=`cat /sys/devices/system/soc/soc1/id`
+    revision=`cat /sys/devices/system/soc/soc1/revision`
 elif [ -f /sys/devices/soc0/soc_id ]; then
     soc_hwid=`cat /sys/devices/soc0/soc_id`
+    revision=`cat /sys/devices/soc0/revision`
 else
     soc_hwid=`cat /sys/devices/system/soc/soc0/id`
+    revision=`cat /sys/devices/system/soc/soc0/revision`
 fi
 
 if [ -f /sys/devices/soc1/platform_subtype_id ]; then
@@ -57,8 +61,12 @@ case "$target" in
     # SOC ID for Art H is 760
     # SOC ID for Pebble is 735
     # SOC ID for Pebble APQ is 741
+    # SOC ID for Pebble CQS quadcore is 793
+    # SOC ID for Pebble CQS hexacore is 794
+    # SOC ID for Coast is 761
+    # SOC ID for Coast APQ is 797
     case "$soc_hwid" in
-      707|708|755|760|735|741)
+      707|708|755|760|735|741|793|794)
         setprop vendor.display.target.version 6
         setprop vendor.display.enable_rotator_ui 1
         setprop vendor.display.thermal.version 1
@@ -73,6 +81,37 @@ case "$target" in
         setprop vendor.display.enable_idle_content_fps_hint 1
         setprop vendor.display.composer_driven_hdcp 0
         setprop vendor.display.enable_power_save_mode_for_video 1
+        setprop vendor.display.core_id_mask 1
+        setprop vendor.display.enable_brightness_drm_prop 1
+        setprop vendor.display.disable_fbt_for_cwb_fallback 1
+        setprop vendor.gralloc.enable_ubwc_lossy_format_fbt 1
+        setprop vendor.display.disable_demura_opt_singlelm 1
+        ;;
+      761|797)
+        setprop vendor.display.target.version 6
+        setprop vendor.display.enable_rotator_ui 1
+        setprop vendor.display.thermal.version 1
+        setprop vendor.gralloc.enable_snapalloc 1
+        setprop vendor.display.enable_optimal_refresh_rate 1
+        setprop vendor.display.refresh_rate_changeable 1
+        setprop vendor.display.force_gpu_composition 0
+        setprop vendor.display.enable_spec_fence 1
+        setprop vendor.display.enable_perf_hint_large_comp_cycle 1
+        setprop vendor.display.enable_inline_writeback 1
+        setprop vendor.display.disable_noise_layer 1
+        setprop vendor.display.enable_idle_content_fps_hint 1
+        setprop vendor.display.composer_driven_hdcp 0
+        setprop vendor.display.enable_power_save_mode_for_video 1
+        setprop vendor.display.core_id_mask 1
+        setprop vendor.display.enable_brightness_drm_prop 1
+        setprop vendor.display.disable_fbt_for_cwb_fallback 0
+        setprop vendor.gralloc.enable_ubwc_lossy_format_fbt 0
+        setprop vendor.display.disable_demura_opt_singlelm 1
+        setprop vendor.display.enable_early_wakeup_node 1
+        if [ "$revision" = "1.0" ]; then
+           setprop vendor.display.render_sysui_as_srgb 1
+           setprop vendor.display.disable_ucsc_tonemap 1
+        fi
         ;;
     esac
     ;;
@@ -111,6 +150,24 @@ case "$target" in
         ;;
     esac
     ;;
+    "sa2390")
+    #SOC ID for sa2390 variants (same SoC family as shikra)
+    case "$soc_hwid" in
+      759 | 758 | 756)
+        setprop vendor.display.target.version 7
+        setprop vendor.display.enable_rotator_ui 0
+        setprop vendor.display.thermal.version 1
+        setprop vendor.gralloc.enable_snapalloc 1
+        setprop vendor.display.enable_perf_hint_large_comp_cycle 1
+        setprop vendor.display.enable_spec_fence 1
+        setprop vendor.display.enable_inline_writeback 0
+        setprop vendor.display.enable_optimal_refresh_rate 1
+        setprop vendor.display.refresh_rate_changeable 1
+        setprop vendor.gralloc.disable_ubwc 1
+        setprop vendor.display.disable_get_screen_decorator_support 1
+        ;;
+    esac
+    ;;
     "bengal")
     setprop vendor.gralloc.use_dma_buf_heaps 1
     setprop vendor.gralloc.hw_supports_ubwcp 0
@@ -122,7 +179,8 @@ case "$target" in
     setprop vendor.display.enable_spec_fence 1
     setprop vendor.display.thermal.version 1
     setprop vendor.display.enable_rc_support 1
-    setprop vendor.display.target.version 6
+    setprop vendor.display.target.version 5
+    setprop vendor.display.perf.version 2
     setprop vendor.display.enable_qsync_idle 0
     setprop vendor.display.disable_mitigated_fps 1
     setprop vendor.display.secure_preview_buffer_format 420_sp
@@ -141,8 +199,9 @@ case "$target" in
     # Soc Id for khaje is 518
     # Soc Id for khaje APQ is 561
     # Soc Id for khaje Gaming is 585 and IOT is 586
+    # Soc Id for khaje SMP is 762
     case "$soc_hwid" in
-        518|561|585|586)
+        518|561|585|586|762)
         # Set property for khaje
         setprop vendor.display.disable_layer_stitch 1
         setprop vendor.display.enable_rounded_corner 1
@@ -211,6 +270,7 @@ case "$target" in
         setprop vendor.gralloc.enable_snapalloc 1
         setprop vendor.display.enable_perf_hint_large_comp_cycle 1
         setprop vendor.display.enable_spec_fence 0
+        setprop vendor.display.enable_client_control_cwb_refresh 1
         if [ "$soc_hwid" -eq 736 ] || [ "$soc_hwid" -eq 737 ]; then
            setprop vendor.display.enable_inline_writeback 0
         else
@@ -220,6 +280,7 @@ case "$target" in
         if [ "$soc_hwid" -eq 737 ]; then
             setprop vendor.display.enable_null_display 1
             setprop vendor.display.null_display_resolution 64x64
+            setprop service.sf.prime_shader_cache 0
         fi
         setprop vendor.display.enable_optimal_refresh_rate 1
         setprop vendor.display.refresh_rate_changeable 1
@@ -239,6 +300,7 @@ case "$target" in
     #SOC ID for Sun APQ is 639
     #SOC ID for CQ8750S is 705
     #SOC ID for CQ8725S is 706
+    setprop vendor.display.perf.version 3
     case "$soc_hwid" in
       618|639|705|706)
         setprop vendor.display.enable_fb_scaling 0
@@ -383,22 +445,38 @@ case "$target" in
     "taro")
     #Set property to differentiate Waipio
     #SOC ID for Waipio is 457
+    #SOC ID for Waipio is 482
+    #SOC ID for Waipio is 552
     #SOC ID for Cape MSM is 530
     #SOC ID for Cape APQ is 531
     #SOC ID for Cape 4g is 540
+    setprop vendor.display.disable_query_luts 1
     case "$soc_hwid" in
-        457)
+        457|482|552)
         setprop vendor.gralloc.use_dma_buf_heaps 1
         setprop vendor.display.enable_posted_start_dyn 2
         setprop vendor.display.enable_allow_idle_fallback 1
         setprop vendor.display.enable_perf_hint_large_comp_cycle 1
         setprop vendor.display.enable_rotator_ui 1
-        setprop vendor.display.enable_spec_fence 0
         setprop vendor.display.thermal.version 1
         setprop vendor.display.enable_rc_support 1
-        setprop vendor.display.target.version 3
         setprop vendor.display.enable_fb_scaling 0
         setprop vendor.display.disable_cwb_idle_fallback 1
+        setprop vendor.display.enable_spec_fence 1
+        setprop vendor.display.target.version 5
+        setprop vendor.display.supports_background_blur 0
+        setprop vendor.gralloc.enable_snapalloc 1
+        setprop vendor.display.disable_sdr_dimming 1
+        setprop vendor.display.perf.version 4
+        setprop vendor.display.enable_inline_writeback 0
+        setprop vendor.display.disable_gpu_color_convert 1
+        setprop vendor.display.cpu_cluster_boost_mask 6
+        setprop vendor.display.enable_optimal_refresh_rate 1
+        setprop vendor.display.refresh_rate_changeable 1
+        setprop vendor.display.enable_brightness_drm_prop 1
+        setprop vendor.display.enable_idle_content_fps_hint 1
+        setprop vendor.display.enable_privacy_layers 1
+        setprop vendor.display.disable_llcbc_support 1
         ;;
         530|531|540)
         setprop vendor.gralloc.use_dma_buf_heaps 1
@@ -576,7 +654,6 @@ case "$target" in
         setprop vendor.display.perf.version 4
         setprop vendor.display.enable_inline_writeback 0
         setprop vendor.display.disable_gpu_color_convert 0
-        setprop vendor.gralloc.allow_camera_preview_write 1
         setprop vendor.display.cpu_cluster_boost_mask 6
         setprop vendor.display.enable_optimal_refresh_rate 1
         setprop vendor.display.refresh_rate_changeable 1
