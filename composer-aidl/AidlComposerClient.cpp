@@ -634,7 +634,8 @@ ScopedAStatus AidlComposerClient::setColorMode(int64_t in_display, ColorMode in_
 
 ScopedAStatus AidlComposerClient::setContentType(int64_t in_display, ContentType in_type) {
   std::lock_guard<std::mutex> lock(m_display_data_mutex_);
-  if (mDisplayData.find(in_display) == mDisplayData.end()) {
+  if (in_display < 0 || in_display >= sdm::HWCCallbacks::kNumDisplays ||
+      mDisplayData.find(in_display) == mDisplayData.end()) {
     return TO_BINDER_STATUS(INT32(Error::BadDisplay));
   }
   if (in_type == ContentType::NONE) {
