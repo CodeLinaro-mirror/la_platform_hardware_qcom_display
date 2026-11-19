@@ -20,7 +20,9 @@
 * OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
 * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*
+*/
+
+/*
 * Changes from Qualcomm Technologies, Inc. are provided under the following license:
 * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
@@ -173,6 +175,10 @@ DisplayError Strategy::GetNextStrategy() {
   MapRect(src_domain, dst_domain, layer.dst_rect, &layer.dst_rect);
   disp_layer_stack_->info.hw_layers.push_back(layer);
 
+  if (hw_panel_info_.is_spi_display) {
+    SetRGB565FBT();
+  }
+
   return kErrorNone;
 }
 
@@ -314,6 +320,45 @@ DisplayError Strategy::SetSprIntf(std::shared_ptr<SPRIntf> intf) {
     return ret;
   }
   return kErrorNotSupported;
+}
+
+void Strategy::SetRGB565FBT() {
+  // Always force GPU target/client target format to RGB565, irrespective of the
+  // input layer stack content (HDR, video, wide-gamut, etc.) or whether GPU
+  // composition is actually needed this cycle.
+  LayerStack *layer_stack = disp_layer_stack_->stack;
+  Layer *gpu_target_layer = layer_stack->layers.at(disp_layer_stack_->info.gpu_target_index);
+  Layer &hw_gpu_target_layer = disp_layer_stack_->info.hw_layers.at(0);
+
+  DLOGI("Forcing RGB565 client target for display %d-%d, gpu_target_index %d", display_id_,
+        display_type_, disp_layer_stack_->info.gpu_target_index);
+
+  SetLSGPULayerRGB565Properties(gpu_target_layer);
+  SetHwGPULayerRGB565Properties(&hw_gpu_target_layer);
+
+  DLOGI(
+      "Client target format request set to RGB565: request.format=%d update_format=%d "
+      "hw_layer.input_buffer.format=%d for display %d-%d",
+      gpu_target_layer->request.format, gpu_target_layer->request.flags.update_format,
+      hw_gpu_target_layer.input_buffer.format, display_id_, display_type_);
+}
+
+void Strategy::SetLSGPULayerRGB565Properties(Layer *layer) {
+  layer->request.flags.update_format = 1;
+  layer->request.format = kFormatRGB565;
+  layer->request.flags.update_color_metadata = 1;
+  // Reset the previous color metadata; RGB565 does not carry HDR metadata.
+  layer->request.color_metadata.colorPrimaries = ColorPrimaries_BT709_5;
+  layer->request.color_metadata.range = Range_Full;
+  layer->request.color_metadata.transfer = Transfer_sRGB;
+}
+
+void Strategy::SetHwGPULayerRGB565Properties(Layer *layer) {
+  layer->input_buffer.format = kFormatRGB565;
+  // Reset the previous color metadata
+  layer->input_buffer.color_metadata.colorPrimaries = ColorPrimaries_BT709_5;
+  layer->input_buffer.color_metadata.range = Range_Full;
+  layer->input_buffer.color_metadata.transfer = Transfer_sRGB;
 }
 
 }  // namespace sdm
