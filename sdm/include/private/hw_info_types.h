@@ -23,11 +23,10 @@
 */
 
 /*
- * Changes from Qualcomm Innovation Center are provided under the following license:
- *
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #ifndef __HW_INFO_TYPES_H__
 #define __HW_INFO_TYPES_H__
@@ -515,6 +514,7 @@ struct HWPanelInfo {
   uint32_t supported_colorspaces = 0;  // supported_colorspaces for DP displays.
   uint32_t qsync_fps = 0;              // Min qsync fps
   bool has_cwb_crop = false;           // CWB Crop support
+  bool is_spi_display = false;         // SPI display on virtual core
 
 
   bool operator !=(const HWPanelInfo &panel_info) {
@@ -1052,7 +1052,8 @@ struct Resolution {
 class FrameBufferObject : public LayerBufferObject {
  public:
   explicit FrameBufferObject(uint32_t fb_id, LayerBufferFormat format, uint32_t width,
-                             uint32_t height, bool shallow = false, bool secure = false);
+                             uint32_t height, bool shallow = false, bool secure = false,
+                             uint32_t core_id = 0);
   ~FrameBufferObject();
   uint32_t GetFbId();
   bool IsEqual(LayerBufferFormat format, uint32_t width, uint32_t height, bool secure);
@@ -1064,6 +1065,7 @@ class FrameBufferObject : public LayerBufferObject {
   uint32_t height_;
   bool shallow_;
   bool secure_;
+  uint32_t core_id_;
 };
 
 /* Downscale Blur flags */

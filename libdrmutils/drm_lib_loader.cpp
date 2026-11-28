@@ -27,6 +27,12 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #include <dlfcn.h>
 
 #include "drm_lib_loader.h"
@@ -38,24 +44,25 @@ using std::lock_guard;
 
 namespace drm_utils {
 
-DRMLibLoader *DRMLibLoader::s_instance = nullptr;
+std::map<uint32_t, DRMLibLoader *> DRMLibLoader::s_instance;
 mutex DRMLibLoader::s_lock;
 
-DRMLibLoader *DRMLibLoader::GetInstance() {
+DRMLibLoader *DRMLibLoader::GetInstance(uint32_t core_id) {
   lock_guard<mutex> obj(s_lock);
-
-  if (!s_instance) {
-    s_instance = new DRMLibLoader();
+  auto iter = s_instance.find(core_id);
+  if (iter == s_instance.end()) {
+    DRMLibLoader *loader = new DRMLibLoader();
+    s_instance[core_id] = loader;
   }
-
-  return s_instance;
+  return s_instance[core_id];
 }
 
-void DRMLibLoader::Destroy() {
+void DRMLibLoader::Destroy(uint32_t core_id) {
   lock_guard<mutex> obj(s_lock);
-  if (s_instance) {
-    delete s_instance;
-    s_instance = nullptr;
+  auto iter = s_instance.find(core_id);
+  if (iter != s_instance.end()) {
+    delete iter->second;
+    s_instance.erase(iter);
   }
 }
 

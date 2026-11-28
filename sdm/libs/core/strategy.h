@@ -20,9 +20,11 @@
 * OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
 * STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-* Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+*/
+
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -65,6 +67,9 @@ class Strategy {
   void GenerateROI(DispLayerStack *disp_layer_stack, const PUConstraints &pu_constraints);
   void SetDisplayLayerStack(DispLayerStack *disp_layer_stack);
   DisplayError SetSprIntf(std::shared_ptr<SPRIntf> intf);
+  void SetRGB565FBT();
+  void SetLSGPULayerRGB565Properties(Layer *layer);
+  void SetHwGPULayerRGB565Properties(Layer *layer);
 
  private:
   void GenerateROI();
@@ -89,4 +94,3 @@ class Strategy {
 }  // namespace sdm
 
 #endif  // __STRATEGY_H__
-

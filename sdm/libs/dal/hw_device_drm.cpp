@@ -28,10 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Technologies, Inc. are provided under the following license:
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #define __STDC_FORMAT_MACROS
 
@@ -292,13 +292,14 @@ static void GetDRMFormat(LayerBufferFormat format, uint32_t *drm_format,
 }
 
 FrameBufferObject::FrameBufferObject(uint32_t fb_id, LayerBufferFormat format, uint32_t width,
-                                     uint32_t height, bool shallow, bool secure)
+                                     uint32_t height, bool shallow, bool secure, uint32_t core_id)
     : fb_id_(fb_id),
       format_(format),
       width_(width),
       height_(height),
       shallow_(shallow),
-      secure_(secure) {}
+      secure_(secure),
+      core_id_(core_id) {}
 
 FrameBufferObject::~FrameBufferObject() {
   // Don't call RemoveFbId in case its a shallow copy from other display
@@ -308,7 +309,7 @@ FrameBufferObject::~FrameBufferObject() {
   }
 
   DRMMaster *master;
-  DRMMaster::GetInstance(&master);
+  DRMMaster::GetInstance(&master, core_id_);
   int ret = master->RemoveFbId(fb_id_);
   if (ret < 0) {
     DLOGE("Removing fb_id %d failed with error %d", fb_id_, errno);
@@ -325,8 +326,8 @@ bool FrameBufferObject::IsEqual(LayerBufferFormat format, uint32_t width, uint32
   return (format == format_ && width == width_ && height == height_ && secure == secure_);
 }
 
-HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator) :
-  buffer_allocator_(buffer_allocator) {
+HWDeviceDRM::Registry::Registry(BufferAllocator *buffer_allocator, uint32_t core_id) :
+  buffer_allocator_(buffer_allocator), core_id_(core_id) {
   int value = 0;
   if (Debug::GetProperty(DISABLE_FBID_CACHE, &value) == kErrorNone) {
     disable_fbid_cache_ = (value == 1);
@@ -363,7 +364,7 @@ int HWDeviceDRM::Registry::Register(HWLayersInfo *hw_layers_info) {
 
 int HWDeviceDRM::Registry::CreateFbId(const LayerBuffer &buffer, uint32_t *fb_id) {
   DRMMaster *master = nullptr;
-  DRMMaster::GetInstance(&master);
+  DRMMaster::GetInstance(&master, core_id_);
   int ret = -1;
 
   if (!master) {
@@ -451,7 +452,8 @@ int HWDeviceDRM::Registry::MapBufferToFbId(Layer *layer, const LayerBuffer &buff
   }
   // Create and cache the fb_id in map
   layer->buffer_map->buffer_map[handle_id] = std::make_shared<FrameBufferObject>(
-      fb_id, buffer.format, buffer.width, buffer.height, false /* shallow */, secure_present);
+      fb_id, buffer.format, buffer.width, buffer.height, false /* shallow */, secure_present,
+      core_id_);
   *fb_modified = true;
 
   return 0;
@@ -492,7 +494,7 @@ void HWDeviceDRM::Registry::MapOutputBufferToFbId(std::shared_ptr<LayerBuffer> o
   if (CreateFbId(*output_buffer, &fb_id) >= 0) {
     output_buffer_map_[handle_id] = std::make_shared<FrameBufferObject>(
         fb_id, output_buffer->format, output_buffer->width, output_buffer->height,
-        false /* shallow */, secure_present);
+        false /* shallow */, secure_present, core_id_);
     *fb_modified = true;
   }
 }
@@ -522,16 +524,18 @@ uint32_t HWDeviceDRM::Registry::GetOutputFbId(uint64_t handle_id) {
 }
 
 HWDeviceDRM::HWDeviceDRM(BufferAllocator *buffer_allocator, HWInfoInterface *hw_info_intf)
-    : hw_info_intf_(hw_info_intf), registry_(buffer_allocator) {
+    : hw_info_intf_(hw_info_intf),
+      core_id_(hw_info_intf ? hw_info_intf->GetCoreId() : 0),
+      registry_(buffer_allocator, core_id_) {
   hw_info_intf_ = hw_info_intf;
 }
 
 DisplayError HWDeviceDRM::Init() {
   int ret = 0;
   DRMMaster *drm_master = {};
-  DRMMaster::GetInstance(&drm_master);
+  DRMMaster::GetInstance(&drm_master, core_id_);
   drm_master->GetHandle(&dev_fd_);
-  DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance();
+  DRMLibLoader *drm_lib_loader = DRMLibLoader::GetInstance(core_id_);
 
   if (!drm_lib_loader) {
     DLOGW("Failed to retrieve DRMLibLoader instance");
@@ -701,6 +705,11 @@ void HWDeviceDRM::InitializeConfigs() {
   // Set mode with preferred panel mode if supported, otherwise set based on capability
   for (uint32_t mode_index = 0; mode_index < modes_count; mode_index++) {
     uint32_t sub_mode_index = connector_info_.modes[mode_index].curr_submode_index;
+    if (connector_info_.modes[mode_index].sub_modes.empty()) {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, skipping sub_mode configuration",
+            display_id_, disp_type_, mode_index);
+      continue;
+    }
     connector_info_.modes[mode_index].curr_compression_mode =
               connector_info_.modes[mode_index].sub_modes[sub_mode_index].panel_compression_mode;
     connector_info_.modes[mode_index].curr_bpp_mode =
@@ -773,10 +782,15 @@ DisplayError HWDeviceDRM::PopulateDisplayAttributes(uint32_t index) {
     mode = conn_mode.mode;
     mm_width = connector_info_.mmWidth;
     mm_height = connector_info_.mmHeight;
-    topology = connector_info_.modes[index].sub_modes[submode_idx].topology;
-    if (connector_info_.modes[index].sub_modes[submode_idx].panel_mode_caps &
-        DRM_MODE_FLAG_CMD_MODE_PANEL) {
-      display_attributes_[index].smart_panel = true;
+    if (!connector_info_.modes[index].sub_modes.empty()) {
+      topology = connector_info_.modes[index].sub_modes[submode_idx].topology;
+      if (connector_info_.modes[index].sub_modes[submode_idx].panel_mode_caps &
+          DRM_MODE_FLAG_CMD_MODE_PANEL) {
+        display_attributes_[index].smart_panel = true;
+      }
+    } else {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, using default topology", display_id_,
+            disp_type_, index);
     }
   }
 
@@ -873,8 +887,13 @@ void HWDeviceDRM::PopulateHWPanelInfo() {
                                             : 1;
   hw_panel_info_.transfer_time_us_max = connector_info_.modes[index].transfer_time_us_max;
   hw_panel_info_.allowed_mode_switch = connector_info_.modes[index].allowed_mode_switch;
-  hw_panel_info_.panel_mode_caps =
-                 connector_info_.modes[index].sub_modes[sub_mode_index].panel_mode_caps;
+  if (!connector_info_.modes[index].sub_modes.empty()) {
+    hw_panel_info_.panel_mode_caps =
+        connector_info_.modes[index].sub_modes[sub_mode_index].panel_mode_caps;
+  } else {
+    DLOGW("Display %d-%d mode %d has empty sub_modes, panel_mode_caps not populated", display_id_,
+          disp_type_, index);
+  }
   hw_panel_info_.dynamic_fps = connector_info_.dynamic_fps;
   hw_panel_info_.qsync_support = connector_info_.qsync_support;
   hw_panel_info_.has_cwb_crop = has_cwb_crop_;
@@ -1038,6 +1057,11 @@ void HWDeviceDRM::GetHWDisplayPortAndMode() {
     case DRM_MODE_CONNECTOR_DisplayPort:
       hw_panel_info_.port = kPortDP;
       interface_str_ = "DisplayPort";
+      break;
+    case DRM_MODE_CONNECTOR_SPI:
+      hw_panel_info_.port = kPortSPI;
+      hw_panel_info_.is_spi_display = true;
+      interface_str_ = "SPI";
       break;
   }
 
@@ -2002,7 +2026,7 @@ DisplayError HWDeviceDRM::DefaultCommit(HWLayersInfo *hw_layers_info) {
   }
 
   DRMMaster *master = nullptr;
-  int ret = DRMMaster::GetInstance(&master);
+  int ret = DRMMaster::GetInstance(&master, core_id_);
   if (ret < 0) {
     DLOGE("Failed to acquire DRMMaster instance");
     return kErrorResources;
@@ -3295,6 +3319,11 @@ void HWDeviceDRM::SetTopologySplit(HWTopology hw_topology, uint32_t *split_numbe
 uint64_t HWDeviceDRM::GetSupportedBitClkRate(uint32_t new_mode_index,
                                 uint64_t bit_clk_rate_request) {
   if (current_mode_index_ == new_mode_index) {
+    if (connector_info_.modes[current_mode_index_].sub_modes.empty()) {
+      DLOGW("Display %d-%d mode %d has empty sub_modes, returning current bit clk rate",
+            display_id_, disp_type_, current_mode_index_);
+      return connector_info_.modes[current_mode_index_].curr_bit_clk_rate;
+    }
     uint32_t submode_idx = connector_info_.modes[current_mode_index_].curr_submode_index;
     sde_drm::DRMSubModeInfo curr_sub_mode =
                          connector_info_.modes[current_mode_index_].sub_modes[submode_idx];
@@ -3307,6 +3336,11 @@ uint64_t HWDeviceDRM::GetSupportedBitClkRate(uint32_t new_mode_index,
     }
   }
 
+  if (connector_info_.modes[new_mode_index].sub_modes.empty()) {
+    DLOGW("Display %d-%d mode %d has empty sub_modes, returning default bit clk rate", display_id_,
+          disp_type_, new_mode_index);
+    return connector_info_.modes[new_mode_index].default_bit_clk_rate;
+  }
   uint32_t submode_idx = connector_info_.modes[new_mode_index].curr_submode_index;
   sde_drm::DRMSubModeInfo curr_sub_mode =
                        connector_info_.modes[new_mode_index].sub_modes[submode_idx];

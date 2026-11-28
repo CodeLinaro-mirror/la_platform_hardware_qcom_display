@@ -1,8 +1,6 @@
 /*
 * Copyright (c) 2017-2020, The Linux Foundation. All rights reserved.
 *
-* Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
-*
 * Redistribution and use in source and binary forms, with or without
 * modification, are permitted provided that the following conditions are
 * met:
@@ -30,9 +28,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -53,6 +50,7 @@ namespace sdm {
 
 class HWInfoDRM : public HWInfoInterface {
  public:
+  explicit HWInfoDRM(uint32_t core_id = 0) : core_id_(core_id) {}
   virtual DisplayError Init();
   virtual ~HWInfoDRM();
   virtual DisplayError GetHWResourceInfo(HWResourceInfo *hw_resource);
@@ -64,6 +62,7 @@ class HWInfoDRM : public HWInfoInterface {
   virtual DisplayError GetDemuraPanelIds(std::vector<uint64_t> *panel_ids);
   virtual DisplayError GetPanelBootParamString(std::string *panel_boot_param_string);
   virtual uint32_t GetMaxMixerCount();
+  virtual uint32_t GetCoreId() { return core_id_; }
 
  private:
   void Deinit();
@@ -90,11 +89,14 @@ class HWInfoDRM : public HWInfoInterface {
   sde_drm::DRMManagerInterface *drm_mgr_intf_ = {};
   bool default_mode_ = false;
   uint32_t max_cwb_ = 0;
+  uint32_t core_id_ = 0;
+  int dev_fd_ = -1;
+  bool is_spi_display_ = false;
 
   static const int kMaxStringLength = 1024;
   static const int kKiloUnit = 1000;
 
-  static HWResourceInfo *hw_resource_;
+  HWResourceInfo *hw_resource_ = nullptr;
 };
 
 }  // namespace sdm

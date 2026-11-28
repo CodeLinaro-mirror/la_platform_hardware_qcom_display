@@ -28,11 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Innovation Center are provided under the following license:
- *
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #ifndef __HW_DEVICE_DRM_H__
 #define __HW_DEVICE_DRM_H__
@@ -83,6 +82,7 @@ class HWDeviceDRM : public HWInterface {
   virtual DisplayError Deinit();
   void GetDRMDisplayToken(sde_drm::DRMDisplayToken *token) const;
   bool IsPrimaryDisplay() const { return hw_panel_info_.is_primary_panel; }
+  uint32_t GetCoreId() const { return core_id_; }
   virtual PanelFeaturePropertyIntf *GetPanelFeaturePropertyIntf() { return nullptr; }
   virtual DisplayError GetPanelBrightnessBasePath(std::string *base_path) const {
     return kErrorNotSupported;
@@ -262,7 +262,7 @@ class HWDeviceDRM : public HWInterface {
 
   class Registry {
    public:
-    explicit Registry(BufferAllocator *buffer_allocator);
+    explicit Registry(BufferAllocator *buffer_allocator, uint32_t core_id = 0);
     // Called on each Validate and Commit to map the handle_id to fb_id of each layer buffer.
     int Register(HWLayersInfo *hw_layers_info);
     // Called on display disconnect to clear output buffer map and remove fb_ids.
@@ -283,6 +283,7 @@ class HWDeviceDRM : public HWInterface {
     std::unordered_map<uint64_t, std::shared_ptr<LayerBufferObject>> output_buffer_map_ {};
     BufferAllocator *buffer_allocator_ = {};
     uint8_t fbid_cache_limit_ = UI_FBID_LIMIT;
+    uint32_t core_id_ = 0;
   };
 
  protected:
@@ -298,6 +299,7 @@ class HWDeviceDRM : public HWInterface {
   sde_drm::DRMDisplayType disp_type_ = {};
   HWInfoInterface *hw_info_intf_ = {};
   int dev_fd_ = -1;
+  uint32_t core_id_ = 0;
   Registry registry_;
   sde_drm::DRMDisplayToken token_ = {};
   HWResourceInfo hw_resource_ = {};

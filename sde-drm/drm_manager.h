@@ -27,11 +27,18 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #ifndef __DRM_MANAGER_H__
 #define __DRM_MANAGER_H__
 
 #include <drm_interface.h>
 #include <mutex>
+#include <map>
 #include "drm_dpps_mgr_intf.h"
 #include "drm_panel_feature_mgr_intf.h"
 
@@ -82,7 +89,7 @@ class DRMManager : public DRMManagerInterface {
   DRMPanelFeatureMgrIntf *GetPanelFeatureMgrIntf();
 
   static DRMManager *GetInstance(int fd);
-  static void Destroy();
+  static void Destroy(int fd);
 
  private:
   int Init(int drm_fd);
@@ -95,7 +102,7 @@ class DRMManager : public DRMManagerInterface {
   DRMDppsManagerIntf *dpps_mgr_intf_ = {};
   DRMPanelFeatureMgrIntf *panel_feature_mgr_intf_ = {};
 
-  static DRMManager *s_drm_instance;
+  static std::map<int, DRMManager*> s_drm_instances;
   static std::mutex s_lock;
 };
 

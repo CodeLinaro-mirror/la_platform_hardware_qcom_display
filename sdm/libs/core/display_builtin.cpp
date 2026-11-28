@@ -364,11 +364,13 @@ void DisplayBuiltIn::NotifyDppsHdrPresent(LayerStack *layer_stack) {
     hdr_present_ = layer_stack->flags.hdr_present;
     DLOGV_IF(kTagDisplay, "Notify DPPS hdr_present %d on display %d-%d", hdr_present_,
              display_id_, display_type_);
-    DppsNotifyPayload info = {};
-    info.is_primary = IsPrimaryDisplay();
-    info.payload = &hdr_present_;
-    info.payload_size = sizeof(hdr_present_);
-    dpps_info_.DppsNotifyOps(kDppsHdrPresentEvent, &info, sizeof(info));
+    if (hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
+      DppsNotifyPayload info = {};
+      info.is_primary = IsPrimaryDisplay();
+      info.payload = &hdr_present_;
+      info.payload_size = sizeof(hdr_present_);
+      dpps_info_.DppsNotifyOps(kDppsHdrPresentEvent, &info, sizeof(info));
+    }
   }
 }
 
@@ -1028,7 +1030,7 @@ DisplayError DisplayBuiltIn::PostCommit(HWLayersInfo *hw_layers_info) {
     }
   }
 
-  if (commit_event_enabled_) {
+  if (commit_event_enabled_ && hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
     dpps_info_.DppsNotifyOps(kDppsCommitEvent, &display_type_, sizeof(display_type_));
   }
 
@@ -1062,7 +1064,9 @@ DisplayError DisplayBuiltIn::PostCommit(HWLayersInfo *hw_layers_info) {
     dpps_pu_nofiy_pending_ = false;
     dpps_pu_lock_.Broadcast();
   }
-  dpps_info_.Init(this, hw_panel_info_.panel_name, this);
+  if (hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
+    dpps_info_.Init(this, hw_panel_info_.panel_name, this);
+  }
 
   if (demuratn_)
     EnableDemuraTn(true);
@@ -2579,7 +2583,7 @@ DisplayError DisplayBuiltIn::ReconfigureDisplay() {
     pu_pending_ = true;
   }
 
-  if (enable_dpps_dyn_fps_) {
+  if (enable_dpps_dyn_fps_ && hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
     uint32_t dpps_fps = display_attributes_.fps;
     DppsNotifyPayload dpps_payload = {};
     dpps_payload.is_primary = IsPrimaryDisplayLocked();
