@@ -1091,6 +1091,7 @@ ScopedAStatus DisplayConfigAIDL::queueTunnelledBuffer(
   hwc_session_->tunneling_map_buffer_release_fence_[((private_handle_t *)native_handle)->id]
                                                    = release_fence;
 
+  ALOGI("queueTunnelledBuffer successful.\n");
   return ScopedAStatus::ok();
 }
 
@@ -1138,7 +1139,7 @@ ScopedAStatus DisplayConfigAIDL::dequeueTunnelledBuffer(
     }
   }
 
-  ALOGV("dequeueTunnelledBuffer successful.\n");
+  ALOGI("dequeueTunnelledBuffer successful.\n");
   return ScopedAStatus::ok();
 }
 
