@@ -116,6 +116,7 @@ class CompManager {
     bool is_primary_panel = false;
     PUConstraints pu_constraints = {};
     DisplayConfigVariableInfo fb_config = {};
+    uint32_t num_blending_stages = 0;
   };
 
   Locker locker_;
