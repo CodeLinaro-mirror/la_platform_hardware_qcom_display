@@ -23,9 +23,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -121,6 +120,8 @@ class CoreImpl : public CoreInterface {
   void OverRideDemuraPanelIds(std::vector<uint64_t> *panel_ids);
   DisplayError CreateNullDisplayLocked(DisplayInterface **intf);
   DisplayError HandleNullDisplay();
+  void InitCore1();
+  void DeinitCore1();
 
   Locker locker_;
   BufferAllocator *buffer_allocator_ = NULL;
@@ -144,9 +145,17 @@ class CoreImpl : public CoreInterface {
   std::vector<uint32_t> demura_display_ids_;
   bool enable_null_display_ = false;
   bool drm_node_unavailable_ = false;
+
+  // Core 1: single-display DPU core operating on the default (no-extension)
+  // resource/strategy path only. Left idle when core 1's DRM node is absent.
+  static const int32_t kCore1DisplayIdTag = (1 << 30);
+  bool core1_available_ = false;
+  HWResourceInfo hw_resource_core1_;
+  CompManager comp_mgr_core1_;
+  HWInfoInterface *hw_info_intf_core1_ = NULL;
+  int32_t core1_display_id_ = -1;
 };
 
 }  // namespace sdm
 
 #endif  // __CORE_IMPL_H__
-

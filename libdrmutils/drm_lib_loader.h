@@ -27,10 +27,17 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #ifndef __DRM_LIB_LOADER_H__
 #define __DRM_LIB_LOADER_H__
 
 #include <drm_interface.h>
+#include <map>
 #include <mutex>
 
 namespace drm_utils {
@@ -42,8 +49,8 @@ class DRMLibLoader {
   sde_drm::GetDRMManager FuncGetDRMManager() { return func_get_drm_manager_; }
   sde_drm::DestroyDRMManager FuncDestroyDRMManager() { return func_destroy_drm_manager_; }
 
-  static DRMLibLoader *GetInstance();
-  static void Destroy();
+  static DRMLibLoader *GetInstance(uint32_t core_id);
+  static void Destroy(uint32_t core_id);
 
  private:
   DRMLibLoader();
@@ -55,7 +62,7 @@ class DRMLibLoader {
   sde_drm::DestroyDRMManager func_destroy_drm_manager_ = {};
   bool is_loaded_ = false;
 
-  static DRMLibLoader *s_instance;  // Singleton instance
+  static std::map<uint32_t, DRMLibLoader *> s_instance;
   static std::mutex s_lock;
 };
 

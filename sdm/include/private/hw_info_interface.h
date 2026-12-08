@@ -1,8 +1,6 @@
 /*
 * Copyright (c) 2014-2016, 2018 The Linux Foundation. All rights reserved.
 *
-* Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
-*
 * Redistribution and use in source and binary forms, with or without modification, are permitted
 * provided that the following conditions are met:
 *    * Redistributions of source code must retain the above copyright notice, this list of
@@ -24,6 +22,12 @@
 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+/*
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
+
 #ifndef __HW_INFO_INTERFACE_H__
 #define __HW_INFO_INTERFACE_H__
 
@@ -39,8 +43,8 @@ namespace sdm {
 
 class HWInfoInterface {
  public:
-  static DisplayError Create(HWInfoInterface **intf);
-  static DisplayError Destroy(HWInfoInterface *intf);
+  static DisplayError Create(HWInfoInterface **intf, uint32_t core_id = 0);
+  static DisplayError Destroy(HWInfoInterface *intf, uint32_t core_id = 0);
   virtual DisplayError Init() = 0;
   virtual DisplayError GetHWResourceInfo(HWResourceInfo *hw_resource) = 0;
   virtual DisplayError GetFirstDisplayInterfaceType(HWDisplayInterfaceInfo *hw_disp_info) = 0;
@@ -51,14 +55,13 @@ class HWInfoInterface {
   virtual DisplayError GetDemuraPanelIds(std::vector<uint64_t> *panel_ids) = 0;
   virtual DisplayError GetPanelBootParamString(std::string *panel_boot_param_string) = 0;
   virtual uint32_t GetMaxMixerCount() = 0;
+  virtual uint32_t GetCoreId() { return 0; }
 
  protected:
-  static int32_t ref_count_;
-  static HWInfoInterface *intf_;
+  static std::map<uint32_t, std::pair<int32_t, HWInfoInterface*>> instances_;
   virtual ~HWInfoInterface() { }
 };
 
 }  // namespace sdm
 
 #endif  // __HW_INFO_INTERFACE_H__
-

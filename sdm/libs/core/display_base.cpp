@@ -23,9 +23,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -195,8 +194,8 @@ DisplayError DisplayBase::Init() {
     }
   }
 
-  // ColorManager supported for built-in display.
-  if (kBuiltIn == display_type_) {
+  // ColorManager supported for built-in display on core 0 only.
+  if (kBuiltIn == display_type_ && hw_info_intf_ && hw_info_intf_->GetCoreId() == 0) {
     DppsControlInterface *dpps_intf = comp_manager_->GetDppsControlIntf();
     color_mgr_ = ColorManagerProxy::CreateColorManagerProxy(
         display_type_, hw_intf_, display_attributes_, hw_panel_info_, dpps_intf, this);
@@ -964,7 +963,7 @@ DisplayError DisplayBase::Prepare(LayerStack *layer_stack) {
     }
 
     // Trigger validate only if needed.
-    if (disp_layer_stack_->info.do_hw_validate) {
+    if (disp_layer_stack_->info.do_hw_validate && !hw_panel_info_.is_spi_display) {
       error = hw_intf_->Validate(&disp_layer_stack_->info);
     }
 
@@ -1527,7 +1526,8 @@ DisplayError DisplayBase::SetUpCommit(LayerStack *layer_stack) {
 
   // Register other hw events after the first successful commit to avoid missing the power event
   // notification on framework reboot edge cases
-  if (!first_cycle_ && !registered_hw_events_ && display_type_ != kVirtual) {
+  if (!first_cycle_ && !registered_hw_events_ && display_type_ != kVirtual &&
+      !hw_panel_info_.is_spi_display) {
     hw_events_intf_->SetEventState(HWEvent::IDLE_POWER_COLLAPSE, true);
     hw_events_intf_->SetEventState(HWEvent::HW_RECOVERY, true);
     hw_events_intf_->SetEventState(HWEvent::HISTOGRAM, true);
@@ -2779,6 +2779,10 @@ DisplayError DisplayBase::SetVSyncState(bool enable) {
 }
 
 DisplayError DisplayBase::SetVSyncStateLocked(bool enable) {
+  if (hw_panel_info_.is_spi_display) {
+    return kErrorNotSupported;
+  }
+
   if ((state_ == kStateOff || secure_event_ != kSecureEventMax) && enable) {
     DLOGW("Can't enable vsync when display %d-%d is powered off or SecureDisplay/TUI in progress",
           display_id_, display_type_);
@@ -4555,7 +4559,7 @@ uint32_t DisplayBase::GetAvailableMixerCount() {
 
 void DisplayBase::ResetDispLayerStack() {
   DTRACE_SCOPED();
-  if (first_cycle_) {
+  if (first_cycle_ && !hw_panel_info_.is_spi_display) {
     return;
   }
   if (!clearstack_.load()) {

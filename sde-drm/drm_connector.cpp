@@ -28,11 +28,10 @@
 */
 
 /*
- * Changes from Qualcomm Technologies, Inc. are provided under the following license:
- *
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+* SPDX-License-Identifier: BSD-3-Clause-Clear
+*/
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -428,7 +427,8 @@ int DRMConnectorManager::Reserve(DRMDisplayType disp_type, DRMDisplayToken *toke
     if (conn.second->GetStatus() == DRMStatus::FREE) {
       uint32_t conn_type;
       conn.second->GetType(&conn_type);
-      if ((disp_type == DRMDisplayType::PERIPHERAL && conn_type == DRM_MODE_CONNECTOR_DSI) ||
+      if ((disp_type == DRMDisplayType::PERIPHERAL &&
+           (conn_type == DRM_MODE_CONNECTOR_DSI || conn_type == DRM_MODE_CONNECTOR_SPI)) ||
           (disp_type == DRMDisplayType::VIRTUAL && conn_type == DRM_MODE_CONNECTOR_VIRTUAL) ||
           (disp_type == DRMDisplayType::TV && IsTVConnector(conn_type))) {
         if (conn.second->IsConnected()) {
@@ -492,7 +492,7 @@ int DRMConnectorManager::GetPreferredModeLMCounts(std::map<uint32_t, uint8_t> *l
     uint32_t conn_type;
     const uint32_t &id = conn.first;
     conn.second->GetType(&conn_type);
-    if (conn_type == DRM_MODE_CONNECTOR_DSI) {
+    if (conn_type == DRM_MODE_CONNECTOR_DSI || conn_type == DRM_MODE_CONNECTOR_SPI) {
       DRMConnectorInfo info = {};
       connector_pool_[id]->GetInfo(&info);
       uint8_t lm_cnt = 0;
@@ -997,6 +997,9 @@ int DRMConnector::GetInfo(DRMConnectorInfo *info) {
       return 0;
     }
     modes_item.mode = drm_connector_->modes[i];
+    if (drm_connector_->connector_type == DRM_MODE_CONNECTOR_SPI && modes_item.mode.vrefresh == 0) {
+      modes_item.mode.vrefresh = 24;
+    }
     info->modes.push_back(modes_item);
   }
   info->mmWidth = drm_connector_->mmWidth;

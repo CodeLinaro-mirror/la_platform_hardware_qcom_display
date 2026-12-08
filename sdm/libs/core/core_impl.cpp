@@ -23,9 +23,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -166,6 +165,7 @@ DisplayError CoreImpl::Init() {
     vm_cb_intf_->Init();
   }
 #endif
+  InitCore1();
   signal(SIGPIPE, SIG_IGN);
   return kErrorNone;
 
@@ -175,6 +175,67 @@ CleanupOnError:
   }
 
   return error;
+}
+
+void CoreImpl::InitCore1() {
+  static const uint32_t kCore1Id = 1;
+
+  DisplayError error = HWInfoInterface::Create(&hw_info_intf_core1_, kCore1Id);
+  if (error != kErrorNone) {
+    DLOGI("Core 1 not available, continuing with core 0 only. Error = %d", error);
+    hw_info_intf_core1_ = NULL;
+    return;
+  }
+
+  error = hw_info_intf_core1_->GetHWResourceInfo(&hw_resource_core1_);
+  if (error != kErrorNone) {
+    DLOGE("Failed to get core 1 HW resource info. Error = %d", error);
+    HWInfoInterface::Destroy(hw_info_intf_core1_, kCore1Id);
+    hw_info_intf_core1_ = NULL;
+    return;
+  }
+
+  // Passing extension_intf = nullptr makes CompManager/Strategy fall back to
+  // ResourceDefault and GPU-only composition for every display on core 1.
+  error = comp_mgr_core1_.Init(hw_resource_core1_, nullptr, buffer_allocator_, socket_handler_);
+  if (error != kErrorNone) {
+    DLOGE("Failed to init core 1 comp manager. Error = %d", error);
+    HWInfoInterface::Destroy(hw_info_intf_core1_, kCore1Id);
+    hw_info_intf_core1_ = NULL;
+    return;
+  }
+
+  HWDisplaysInfo core1_displays_info;
+  error = hw_info_intf_core1_->GetDisplaysStatus(&core1_displays_info);
+  if (error != kErrorNone || core1_displays_info.empty()) {
+    DLOGW("Core 1 has no displays. Error = %d", error);
+    comp_mgr_core1_.Deinit();
+    HWInfoInterface::Destroy(hw_info_intf_core1_, kCore1Id);
+    hw_info_intf_core1_ = NULL;
+    return;
+  }
+
+  if (core1_displays_info.size() > 1) {
+    DLOGW("Core 1 reported %zu displays, only one is supported. Using the first.",
+          core1_displays_info.size());
+  }
+
+  core1_display_id_ = core1_displays_info.begin()->first;
+  core1_displays_info.begin()->second.display_id = core1_display_id_ | kCore1DisplayIdTag;
+  hw_displays_info_[core1_display_id_ | kCore1DisplayIdTag] = core1_displays_info.begin()->second;
+  core1_available_ = true;
+  DLOGI("Core 1 initialized successfully with display id %d", core1_display_id_);
+}
+
+void CoreImpl::DeinitCore1() {
+  if (!core1_available_) {
+    return;
+  }
+
+  comp_mgr_core1_.Deinit();
+  HWInfoInterface::Destroy(hw_info_intf_core1_, 1);
+  hw_info_intf_core1_ = NULL;
+  core1_available_ = false;
 }
 
 void CoreImpl::ReleaseDemuraResources() {
@@ -200,6 +261,8 @@ DisplayError CoreImpl::Deinit() {
     vm_cb_intf_->Deinit();
     delete vm_cb_intf_;
   }
+
+  DeinitCore1();
 
   ReleaseDemuraResources();
   if (pm_intf_)
@@ -295,21 +358,26 @@ DisplayError CoreImpl::CreateDisplay(int32_t display_id, DisplayEventHandler *ev
     return kErrorParameters;
   }
 
+  bool is_core1 = (display_id & kCore1DisplayIdTag) != 0;
+  int32_t raw_display_id = is_core1 ? (display_id & ~kCore1DisplayIdTag) : display_id;
+  HWInfoInterface *hw_info_intf = is_core1 ? hw_info_intf_core1_ : hw_info_intf_;
+  CompManager *comp_mgr = is_core1 ? &comp_mgr_core1_ : &comp_mgr_;
+
   DisplayBase *display_base = NULL;
   DisplayType display_type = iter->second.display_type;
 
   switch (display_type) {
     case kBuiltIn:
-      display_base = new DisplayBuiltIn(display_id, event_handler, hw_info_intf_,
-                                        buffer_allocator_, &comp_mgr_, ipc_intf_);
+      display_base = new DisplayBuiltIn(raw_display_id, event_handler, hw_info_intf,
+                                        buffer_allocator_, comp_mgr, ipc_intf_);
       break;
     case kPluggable:
-      display_base = new DisplayPluggable(display_id, event_handler, hw_info_intf_,
-                                          buffer_allocator_, &comp_mgr_);
+      display_base = new DisplayPluggable(raw_display_id, event_handler, hw_info_intf,
+                                          buffer_allocator_, comp_mgr);
       break;
     case kVirtual:
-      display_base = new DisplayVirtual(display_id, event_handler, hw_info_intf_,
-                                        buffer_allocator_, &comp_mgr_);
+      display_base = new DisplayVirtual(raw_display_id, event_handler, hw_info_intf,
+                                        buffer_allocator_, comp_mgr);
       break;
     default:
       DLOGE("Spurious display type %d", display_type);
@@ -423,12 +491,34 @@ DisplayError CoreImpl::GetDisplaysStatus(HWDisplaysInfo *hw_displays_info) {
     // Needed for error-checking in CreateDisplay(int32_t display_id, ...) and getting display-type.
     hw_displays_info_ = *hw_displays_info;
   }
+
+  if (core1_available_) {
+    HWDisplaysInfo core1_displays_info;
+    if (hw_info_intf_core1_->GetDisplaysStatus(&core1_displays_info) == kErrorNone &&
+        !core1_displays_info.empty()) {
+      core1_display_id_ = core1_displays_info.begin()->first;
+      int32_t tagged_id = core1_display_id_ | kCore1DisplayIdTag;
+      core1_displays_info.begin()->second.display_id = tagged_id;
+      (*hw_displays_info)[tagged_id] = core1_displays_info.begin()->second;
+      hw_displays_info_[tagged_id] = core1_displays_info.begin()->second;
+    }
+  }
+
   return error;
 }
 
-DisplayError CoreImpl::GetMaxDisplaysSupported(DisplayType type, int32_t *max_displays) {
-  SCOPE_LOCK(locker_);
-  return hw_info_intf_->GetMaxDisplaysSupported(type, max_displays);
+DisplayError CoreImpl::GetMaxDisplaysSupported(DisplayType type,
+                                              int32_t *max_displays) {
+  int32_t tmp = 0;
+  hw_info_intf_->GetMaxDisplaysSupported(type, &tmp);
+  *max_displays += tmp;
+
+  if (hw_info_intf_core1_) {
+    hw_info_intf_core1_->GetMaxDisplaysSupported(type, &tmp);
+    *max_displays += tmp;
+  }
+
+  return kErrorNone;
 }
 
 bool CoreImpl::IsRotatorSupportedFormat(LayerBufferFormat format) {

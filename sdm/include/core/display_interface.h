@@ -23,9 +23,8 @@
 */
 
 /*
-* Changes from Qualcomm Innovation Center are provided under the following license:
-*
-* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+* Changes from Qualcomm Technologies, Inc. are provided under the following license:
+* Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
 * SPDX-License-Identifier: BSD-3-Clause-Clear
 */
 
@@ -162,6 +161,7 @@ enum DisplayPort {
   kPortLVDS,       // Display is connected to LVDS port
   kPortEDP,        // Display is connected to EDP port
   kPortDP,         // Display is connected to DP port.
+  kPortSPI,        // Display is connected to SPI port.
 };
 
 /*! @brief This enum represents the events received by Display HAL. */
