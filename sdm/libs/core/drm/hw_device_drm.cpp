@@ -553,7 +553,7 @@ DisplayError HWDeviceDRM::Init() {
   }
 
   if (!connector_info_.is_connected || connector_info_.modes.empty()) {
-    DLOGW("Device removal detected on connector id %u. Connector status %s and %d modes.",
+    DLOGW("Device removal detected on connector id %u. Connector status %s and %zu modes.",
           token_.conn_id, connector_info_.is_connected ? "connected":"disconnected",
           connector_info_.modes.size());
     drm_mgr_intf_->DestroyAtomicReq(drm_atomic_intf_);
@@ -640,6 +640,7 @@ void HWDeviceDRM::InitializeConfigs() {
 
 DisplayError HWDeviceDRM::PopulateDisplayAttributes(uint32_t index) {
   drmModeModeInfo mode = {};
+  sde_drm::DRMCrtcInfo crtc_info = {};
   uint32_t mm_width = 0;
   uint32_t mm_height = 0;
   DRMTopology topology = DRMTopology::SINGLE_LM;
@@ -663,7 +664,8 @@ DisplayError HWDeviceDRM::PopulateDisplayAttributes(uint32_t index) {
       display_attributes_[index].smart_panel = true;
     }
   }
-
+  drm_mgr_intf_->GetCrtcInfo(token_.crtc_id, &crtc_info);
+  display_attributes_[index].num_blending_stages = crtc_info.max_blend_stages;
   display_attributes_[index].x_pixels = mode.hdisplay;
   display_attributes_[index].y_pixels = mode.vdisplay;
   display_attributes_[index].fps = mode.vrefresh;
@@ -709,14 +711,14 @@ DisplayError HWDeviceDRM::PopulateDisplayAttributes(uint32_t index) {
 
   DLOGI("Display attributes[%d]: WxH: %dx%d, DPI: %fx%f, FPS: %d, LM_SPLIT: %d, V_BACK_PORCH: %d," \
         " V_FRONT_PORCH: %d, V_PULSE_WIDTH: %d, V_TOTAL: %d, H_TOTAL: %d, CLK: %dKHZ," \
-        " TOPOLOGY: %d, HW_SPLIT: %d", index, display_attributes_[index].x_pixels,
+        " TOPOLOGY: %d, HW_SPLIT: %d, NUM_BLEND_STAGES: %d", index, display_attributes_[index].x_pixels,
         display_attributes_[index].y_pixels, display_attributes_[index].x_dpi,
         display_attributes_[index].y_dpi, display_attributes_[index].fps,
         display_attributes_[index].is_device_split, display_attributes_[index].v_back_porch,
         display_attributes_[index].v_front_porch, display_attributes_[index].v_pulse_width,
         display_attributes_[index].v_total, display_attributes_[index].h_total,
         display_attributes_[index].clock_khz, display_attributes_[index].topology,
-        mixer_attributes_.split_type);
+        mixer_attributes_.split_type, display_attributes_[index].num_blending_stages);
 
   return kErrorNone;
 }
@@ -1383,9 +1385,9 @@ void HWDeviceDRM::SetupAtomic(HWLayers *hw_layers, bool validate) {
     drm_atomic_intf_->Perform(DRMOps::CONNECTOR_GET_RETIRE_FENCE, token_.conn_id, &retire_fence_);
   }
 
-  DLOGI_IF(kTagDriverConfig, "%s::%s System Clock=%d Hz, Core: AB=%llu Bps, IB=%llu Bps, " \
-           "LLCC: AB=%llu Bps, IB=%llu Bps, DRAM AB=%llu Bps, IB=%llu Bps, "\
-           "Rot: Bw=%llu Bps, Clock=%d Hz", validate ? "Validate" : "Commit", device_name_,
+  DLOGI_IF(kTagDriverConfig, "%s::%s System Clock=%d Hz, Core: AB=%" PRIu64 " Bps, IB=%" PRIu64 " Bps, " \
+           "LLCC: AB=%" PRIu64 " Bps, IB=%" PRIu64 " Bps, DRAM AB=%" PRIu64 " Bps, IB=%" PRIu64 " Bps, "\
+           "Rot: Bw=%" PRIu64 " Bps, Clock=%d Hz", validate ? "Validate" : "Commit", device_name_,
            qos_data.clock_hz, qos_data.core_ab_bps, qos_data.core_ib_bps, qos_data.llcc_ab_bps,
            qos_data.llcc_ib_bps, qos_data.dram_ab_bps, qos_data.dram_ib_bps,
            qos_data.rot_prefill_bw_bps, qos_data.rot_clock_hz);
@@ -1587,8 +1589,8 @@ DisplayError HWDeviceDRM::AtomicCommit(HWLayers *hw_layers) {
 
     if (current_time < future_timestamp) {
       uint64_t sleep_period = future_timestamp - current_time;
-      DLOGI_IF(kTagDriverConfig, "current_time: %llu, future_timestamp: %llu, sleep_period: %llu,"
-              "vsync_period: %llu", current_time, future_timestamp, sleep_period, vsync_period);
+      DLOGI_IF(kTagDriverConfig, "current_time: %" PRIu64 ", future_timestamp: %" PRIu64 ", sleep_period: %" PRIu64 ","
+              "vsync_period: %" PRIu64, current_time, future_timestamp, sleep_period, vsync_period);
       usleep(UINT32(sleep_period / 1000));
     }
   }
@@ -2206,7 +2208,7 @@ void HWDeviceDRM::SetDGMCscV1(const HWCsc &dgm_csc, sde_drm_csc_v1 *csc_v1) {
   uint32_t i = 0;
   for (i = 0; i < MAX_CSC_MATRIX_COEFF_SIZE; i++) {
     csc_v1->ctm_coeff[i] = dgm_csc.ctm_coeff[i];
-    DLOGV_IF(kTagDriverConfig, " DGM csc_v1[%d] = %d", i, csc_v1->ctm_coeff[i]);
+    DLOGV_IF(kTagDriverConfig, " DGM csc_v1[%d] = %lld", i, csc_v1->ctm_coeff[i]);
   }
   for (i = 0; i < MAX_CSC_BIAS_SIZE; i++) {
     csc_v1->pre_bias[i] = dgm_csc.pre_bias[i];

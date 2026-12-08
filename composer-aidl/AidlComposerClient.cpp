@@ -24,12 +24,156 @@
 #include <cutils/ashmem.h>
 #include "android/binder_auto_utils.h"
 #include <android/binder_ibinder_platform.h>
+#include <cstring>
+#include <dirent.h>
+#include <fcntl.h>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <unistd.h>
+#include <xf86drm.h>
+#include <xf86drmMode.h>
 namespace aidl {
 namespace vendor {
 namespace qti {
 namespace hardware {
 namespace display {
 namespace composer3 {
+
+namespace {
+
+bool ReadBinaryFile(const std::string &path, std::vector<uint8_t> *out) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file.is_open()) {
+    return false;
+  }
+  out->assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+  return !out->empty();
+}
+
+std::string GetDrmCardDevicePath(const std::string &sysfs_connector_name) {
+  auto dash_pos = sysfs_connector_name.find('-');
+  if (dash_pos == std::string::npos) {
+    return "";
+  }
+  return "/dev/dri/" + sysfs_connector_name.substr(0, dash_pos);
+}
+
+std::string ParsePanelOrientation(const std::string &capabilities) {
+  const std::string kKey = "panel orientation=";
+  size_t pos = capabilities.find(kKey);
+  if (pos == std::string::npos) {
+    return "";
+  }
+  pos += kKey.size();
+  size_t end = capabilities.find_first_of(std::string("\n\r") + '\0', pos);
+  return capabilities.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+}
+
+bool ReadDrmConnectorPanelOrientation(const std::string &sysfs_connector_name,
+                                      std::string *orientation) {
+  std::string card_path = GetDrmCardDevicePath(sysfs_connector_name);
+  if (card_path.empty()) {
+    return false;
+  }
+
+  int fd = open(card_path.c_str(), O_RDWR | O_CLOEXEC);
+  if (fd < 0) {
+    return false;
+  }
+
+  bool found = false;
+  drmModeRes *resources = drmModeGetResources(fd);
+  if (resources) {
+    for (int i = 0; i < resources->count_connectors && !found; i++) {
+      drmModeConnector *connector = drmModeGetConnector(fd, resources->connectors[i]);
+      if (!connector) {
+        continue;
+      }
+      const char *type_name = drmModeGetConnectorTypeName(connector->connector_type);
+      std::string connector_name = card_path.substr(card_path.rfind('/') + 1) + "-" +
+                                    (type_name ? type_name : "") + "-" +
+                                    std::to_string(connector->connector_type_id);
+      if (connector_name == sysfs_connector_name) {
+        drmModeObjectProperties *props =
+            drmModeObjectGetProperties(fd, connector->connector_id, DRM_MODE_OBJECT_CONNECTOR);
+        if (props) {
+          for (uint32_t p = 0; p < props->count_props && !found; p++) {
+            drmModePropertyPtr prop = drmModeGetProperty(fd, props->props[p]);
+            if (!prop) {
+              continue;
+            }
+            if ((prop->flags & DRM_MODE_PROP_BLOB) && strcmp(prop->name, "capabilities") == 0) {
+              drmModePropertyBlobPtr blob = drmModeGetPropertyBlob(fd, props->prop_values[p]);
+              if (blob && blob->data) {
+                std::string capabilities(reinterpret_cast<char *>(blob->data), blob->length);
+                std::string value = ParsePanelOrientation(capabilities);
+                if (!value.empty()) {
+                  *orientation = value;
+                  found = true;
+                }
+              }
+              if (blob) {
+                drmModeFreePropertyBlob(blob);
+              }
+            }
+            drmModeFreeProperty(prop);
+          }
+          drmModeFreeObjectProperties(props);
+        }
+      }
+      drmModeFreeConnector(connector);
+    }
+    drmModeFreeResources(resources);
+  }
+  close(fd);
+  return found;
+}
+
+std::string GetPanelOrientationFromDrmEdid(const std::vector<uint8_t> &edid) {
+  const std::string kDrmDirectory = "/sys/class/drm";
+  DIR *dir = opendir(kDrmDirectory.c_str());
+  if (!dir) {
+    return "";
+  }
+
+  std::string orientation;
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    std::string name(entry->d_name);
+    if (name.find("card") != 0 || name.find('-') == std::string::npos) {
+      continue;
+    }
+
+    std::vector<uint8_t> connector_edid;
+    if (!ReadBinaryFile(kDrmDirectory + "/" + name + "/edid", &connector_edid) ||
+        connector_edid.size() < edid.size() || edid.empty()) {
+      continue;
+    }
+    if (memcmp(edid.data(), connector_edid.data(), edid.size()) != 0) {
+      continue;
+    }
+
+    std::string value;
+    if (ReadDrmConnectorPanelOrientation(name, &value)) {
+      orientation = value;
+    }
+    break;
+  }
+  closedir(dir);
+  return orientation;
+}
+
+Transform GetTransformFromPanelOrientation(const std::string &orientation) {
+  if (orientation == "rot 90") {
+    return Transform::ROT_90;
+  } else if (orientation == "rot 270") {
+    return Transform::ROT_270;
+  }
+  return Transform::NONE;
+}
+
+}  // namespace
 
 ComposerHandleImporter mHandleImporter;
 
@@ -435,7 +579,27 @@ ScopedAStatus AidlComposerClient::getDisplayPhysicalOrientation(int64_t in_displ
   if (!aidl_return)
     return TO_BINDER_STATUS(INT32(Error::BadParameter));
 
-  // TODO: Add getDisplayPhysicalOrientation support in hwc_session
+  *aidl_return = Transform::NONE;
+
+  uint8_t port = 0;
+  uint32_t size = 0;
+  auto error = hwc_session_->GetDisplayIdentificationData(in_display, &port, &size, nullptr);
+  if (error != Error::None || size == 0) {
+    return TO_BINDER_STATUS(INT32(Error::None));
+  }
+
+  std::vector<uint8_t> edid(size);
+  error = hwc_session_->GetDisplayIdentificationData(in_display, &port, &size, edid.data());
+  if (error != Error::None) {
+    return TO_BINDER_STATUS(INT32(Error::None));
+  }
+
+  std::string orientation = GetPanelOrientationFromDrmEdid(edid);
+  *aidl_return = GetTransformFromPanelOrientation(orientation);
+
+  ALOGI("%s: display %" PRIu64 " panel orientation '%s' -> transform %d", __FUNCTION__,
+        in_display, orientation.c_str(), static_cast<int>(*aidl_return));
+
   return TO_BINDER_STATUS(INT32(Error::None));
 }
 
@@ -862,7 +1026,7 @@ Error AidlComposerClient::CommandEngine::execute(const std::vector<DisplayComman
                      layerCmd.layer, *layerCmd.perFrameMetadataBlob);
       ExecuteCommand(layerCmd.blockingRegion, &CommandEngine::executeSetLayerBlockingRegion,
                      displayCmd.display, layerCmd.layer, *layerCmd.blockingRegion);
-#ifdef COMPOSER3_V4
+#ifdef ENABLE_COMPOSER3_V4
       ExecuteCommand(layerCmd.luts, &CommandEngine::executeSetLayerLuts, displayCmd.display,
                    layerCmd.layer, *layerCmd.luts);
 #endif
@@ -1319,7 +1483,7 @@ void AidlComposerClient::CommandEngine::executeSetLayerPlaneAlpha(int64_t displa
   }
 }
 
-#ifdef COMPOSER3_V4
+#ifdef ENABLE_COMPOSER3_V4
 void AidlComposerClient::CommandEngine::executeSetLayerLuts(int64_t display, int64_t layer,
                                                             const Luts &luts) {
   writeError(__FUNCTION__, Error::Unsupported);
@@ -1503,7 +1667,7 @@ Error AidlComposerClient::CommandEngine::validateDisplay(int64_t display,
   return static_cast<Error>(err);
 }
 
-#ifdef COMPOSER3_V4
+#ifdef ENABLE_COMPOSER3_V4
 Error AidlComposerClient::CommandEngine::populateDisplayLuts(Lut3d *lut_3d, 
                             bool reset_luts, Luts *luts, int32_t *lut_fd) {
   if (!lut_3d) {
@@ -1610,10 +1774,14 @@ Error AidlComposerClient::CommandEngine::setDisplayLuts(int64_t display) {
   auto requested_luts = std::make_unique<std::vector<std::pair<sdm::LayerId, Lut3d *>>>();
   std::vector<::ndk::ScopedFileDescriptor> requestedFds;
   std::vector<int64_t> requestedLayers;
-  std::unique_ptr<std::vector<std::pair<LayerId, Lut3d *>>> requestedLuts;
+  std::vector<Luts> requestedLuts;
 
-  auto err = mClient.drawcycle_->GetDisplayLuts(display, requested_luts);
-  if (err != sdm::kErrorNone) {
+  auto err = mClient.hwc_session_->GetDisplayLuts(display, requested_luts);
+  if (err != Error::None) {
+    return Error::BadConfig;
+  }
+
+  if (!requested_luts) {
     return Error::BadConfig;
   }
 
@@ -1624,20 +1792,19 @@ Error AidlComposerClient::CommandEngine::setDisplayLuts(int64_t display) {
 
   requestedLuts.resize(num_elements);
   auto it = requested_luts->begin();
-  for (uint32_t i = 0; i < num_elements; i++, it++) {
+  for (uint32_t i = 0; i < num_elements; i++, ++it) {
     int32_t fd = -1;
     requestedLayers.emplace_back(static_cast<int64_t>(it->first));
     if (it != requested_luts->end()) {
       // populateDisplayLuts will return error if the lut pointer we pass is nullptr
       // getLuts passes buffer and expects some value, so we skip below call to send invalid fd
-      if (*it != nullptr) {
+      if (it->second != nullptr) {
         auto error = populateDisplayLuts(it->second, true, &requestedLuts[i], &fd);
         if (error != Error::None) {
           return error;
         }
       }
     }
-    it++;
 
     if (fd == -1) {
       ALOGI("%s: Resetting LUTs on client for layer %lu on display-%lu", __FUNCTION__,
@@ -1715,10 +1882,14 @@ Error AidlComposerClient::CommandEngine::lookupBuffer(int64_t display, int64_t l
   if (useCache) {
     std::lock_guard<std::mutex> lock(mClient.m_display_data_mutex_);
 
-    BufferCacheEntry *entry;
+    BufferCacheEntry *entry = nullptr;
     Error error = lookupBufferCacheEntryLocked(display, layer, cache, slot, &entry);
     if (error != Error::None) {
       return error;
+    }
+
+    if (entry == nullptr) {
+      return Error::BadParameter;
     }
 
     // input handle is ignored
@@ -1755,6 +1926,10 @@ Error AidlComposerClient::CommandEngine::updateBuffer(int64_t display, int64_t l
   Error error = lookupBufferCacheEntryLocked(display, layer, cache, slot, &entry);
   if (error != Error::None) {
     return error;
+  }
+
+  if (entry == nullptr) {
+    return Error::BadParameter;
   }
 
   *entry = handle;
